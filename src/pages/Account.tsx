@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard, Building2, HandHeart, Settings2, Footprints, Trophy, Mail } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, LayoutDashboard, Building2, Settings2, Trophy, Mail } from 'lucide-react';
 import { SafetyActions } from './Safety';
 import { ratingOf, useMe, useNow, useStore } from '../store';
 import { Avatar, BackBar, DownloadApk, Empty, LangPicker, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, Switch, kindnessBadges, toast } from '../components/ui';
@@ -47,22 +47,32 @@ export function Account() {
         </div>
       </div>
 
-      <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
+      {(me.role === 'admin' || me.role === 'support') && (
+        <div className="card menu">
+          {me.role === 'admin' && <Item to="/admin" icon={<LayoutDashboard size={19} />} label={t('Admin panel')} right={openReports ? <span className="badge b-dispute">{openReports}</span> : null} />}
+          {me.role === 'support' && <Item to="/support" icon={<Headset size={19} />} label={t('Support desk')} right={tier3 ? <span className="badge b-dispute">{tier3}</span> : null} />}
+        </div>
+      )}
+
+      <div className="menu-title">{t('Money and rewards')}</div>
+      <div className="card menu">
         <Item to="/wallet" icon={<WalletIcon size={19} />} label={t('Wallet & payouts')} right={<span className="small muted">{money(me.wallet)}</span>} />
         {me.role === 'member' && <Item to="/rewards" icon={<Gift size={19} />} label={t('Egeza points')} right={<span className="badge b-review">{t('{n} pts', { n: me.points })}</span>} />}
-        {me.role === 'member' && <Item to="/trips" icon={<Car size={19} />} label={t('Heading my way')} />}
-        <Item to="/groups" icon={<Building2 size={19} />} label={t('My neighborhood')} />
-        <Item to="/board" icon={<HandHeart size={19} />} label={t('Give and borrow')} />
-        <Item to="/rides" icon={<Car size={19} />} label={t('Rides and carpool')} />
-        <Item to="/buddies" icon={<Footprints size={19} />} label={t('Companions')} />
-        <Item to="/community" icon={<Trophy size={19} />} label={t('Community')} />
         {me.role === 'member' && <Item to="/invite" icon={<Mail size={19} />} label={t('Invite friends')} right={<span className="badge b-review">+{POINTS.invite}</span>} />}
-        <Item to="/safety" icon={<Shield size={19} />} label={t('Safety & privacy')} />
-        {me.role === 'admin' && <Item to="/admin" icon={<LayoutDashboard size={19} />} label={t('Admin panel')} right={openReports ? <span className="badge b-dispute">{openReports}</span> : null} />}
-        <Item to="/notifications" icon={<Bell size={19} />} label={t('Notifications')} right={unread ? <span className="badge b-dispute">{unread}</span> : null} />
+      </div>
+
+      <div className="menu-title">{t('Community')}</div>
+      <div className="card menu">
+        <Item to="/groups" icon={<Building2 size={19} />} label={t('My neighborhood')} />
+        <Item to="/community" icon={<Trophy size={19} />} label={t('Events, awards and challenges')} />
+      </div>
+
+      <div className="menu-title">{t('Account and safety')}</div>
+      <div className="card menu">
         <Item to={`/user/${me.id}`} icon={<Users size={19} />} label={t('My public profile')} />
         <Item icon={<Pencil size={19} />} label={t('Edit profile')} onClick={() => setEditOpen(true)} />
-        {me.role === 'support' && <Item to="/support" icon={<Headset size={19} />} label={t('Support desk')} right={tier3 ? <span className="badge b-dispute">{tier3}</span> : null} />}
+        <Item to="/safety" icon={<Shield size={19} />} label={t('Safety & privacy')} />
+        <Item to="/notifications" icon={<Bell size={19} />} label={t('Notifications')} right={unread ? <span className="badge b-dispute">{unread}</span> : null} />
         {install.canInstall && <Item icon={<Download size={19} />} label={t('Install Egeza app')} onClick={install.prompt} />}
       </div>
 
@@ -81,7 +91,7 @@ export function Account() {
       <p className="tiny muted center">{t('Fast-forward lets you see the 48h auto-approval and the 12h/24h dispute escalation timers in action.')}</p>
 
       <button className="btn outline block" onClick={() => { s.logout(); nav('/'); }}><LogOut size={18} /> {t('Log out')}</button>
-      <p className="tiny muted center">Egeza v4.0 · {t('Get help.')} {t('Give help.')}</p>
+      <p className="tiny muted center">Egeza v4.1 · {t('Get help.')} {t('Give help.')}</p>
 
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)}>
         <h2>{t('Switch account')}</h2>

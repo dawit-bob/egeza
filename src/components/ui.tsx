@@ -150,7 +150,7 @@ export function TabBar({ hideOnMobile = false }: { hideOnMobile?: boolean }) {
   const t = useT();
   const unreadMsgs = useStore((s) => s.notifications.filter((n) => n.userId === meId && !n.read && n.kind === 'message').length);
   const items = [
-    { to: '/', label: t('Explore'), icon: Home },
+    { to: '/', label: t('Home'), icon: Home },
     { to: '/my', label: t('My tasks'), icon: ClipboardList },
     { to: '/post', label: '', icon: Plus },
     { to: '/inbox', label: t('Messages'), icon: MessageCircle, badge: unreadMsgs },
@@ -228,9 +228,8 @@ export function AdBanner({ placement, index = 0 }: { placement: 'feed' | 'task';
   const body = (
     <>
       <div className="cat-emoji" style={{ background: '#fff' }}>📣</div>
-      <div className="grow col" style={{ gap: 2 }}><b className="ellipsis" style={{ paddingRight: 64 }}>{ad.title}</b><span className="small muted">{ad.text}</span></div>
+      <div className="grow col" style={{ gap: 2 }}><span className="tiny muted bold" style={{ letterSpacing: .5 }}>{t("Sponsored")}</span><b>{ad.title}</b><span className="small muted">{ad.text}</span></div>
       {ad.cta && <span className="btn sm accent" style={{ flexShrink: 0 }}>{ad.cta}</span>}
-      <span className="sp">{t('Sponsored')}</span>
     </>
   );
   return url
@@ -265,20 +264,22 @@ import { isIOS, isNativeApp } from '../pwa';
 export const APK_URL = 'https://dawit-bob.github.io/egeza/Egeza.apk';
 export function DownloadApk({ compact = false, banner = false }: { compact?: boolean; banner?: boolean }) {
   const t = useT();
+  const [hide, setHide] = useStateUi(() => !!localStorage.getItem('egeza-apk-hide'));
   if (isNativeApp()) return null;
-  if (banner) return (
-    <a className="apk-strip" href={APK_URL} download="Egeza.apk" rel="noopener">
+  if (banner) return hide ? null : (
+    <div className="apk-strip">
       <Smartphone size={18} />
-      <span className="grow"><b>{t('Get the Egeza Android app')}</b> <span className="tiny">· {t('about {mb} MB', { mb: 2.2 })}</span></span>
-      <span className="pill"><Download size={14} /> {t('Download')}</span>
-    </a>
+      <a className="grow" href={APK_URL} download="Egeza.apk" rel="noopener"><b>{t('Get the Egeza Android app')}</b> <span className="tiny">· {t('about {mb} MB', { mb: 2.2 })}</span></a>
+      <a className="pill" href={APK_URL} download="Egeza.apk" rel="noopener"><Download size={14} /> {t('Download')}</a>
+      <button className="apk-x" aria-label={t('Dismiss')} onClick={() => { localStorage.setItem('egeza-apk-hide', '1'); setHide(true); }}>✕</button>
+    </div>
   );
   return (
     <div className="col" style={{ gap: 6 }}>
       <a className={`btn accent block ${compact ? 'sm' : ''}`} href={APK_URL} download="Egeza.apk" rel="noopener">
         <Download size={18} /> {t('Download the Android app (APK)')}
       </a>
-      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '4.0', mb: 2.2 })}</span>
+      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '4.1', mb: 2.2 })}</span>
       {isIOS() && <span className="tiny muted center"><Smartphone size={12} /> {t('On iPhone, use the web app: tap Share, then Add to Home Screen.')}</span>}
     </div>
   );

@@ -6,6 +6,15 @@ Egeza connects people who post local tasks with trusted doers. Every payment is 
 and released only when the work is approved (or automatically after 48 hours). Disputes follow the
 3-tier process from the brief: automated evidence check, in-app mediation, then Egeza Support.
 
+## What's new in v4.1 (simpler, friendlier design)
+
+- **New Home screen:** a greeting card with one search box and your points, then eight big tiles for everything Egeza does (Ask for help, Rides, Heading my way, Give and borrow, Companions, Events, My groups, Rewards), each with a live count.
+- **Urgent requests first:** urgent tasks near you show at the top of the feed.
+- **Simple filters:** one row of chips (All, Paid, Points, Free favor, Near me) plus a Filters sheet for category, place and sort, with a clear "Show N tasks" button.
+- **Tidier Account page:** the menu is grouped into Money and rewards, Community, and Account and safety.
+- **Less clutter:** the APK download strip can be dismissed, and the first tab is now called Home.
+- Branding unchanged: same logo and colours (#00BCD4, #FFC107, #FAF9F6). Fully translated into English, Amharic and Afaan Oromoo.
+
 ## What's new in v4.0 (second version)
 
 - **Ride sharing and carpooling:** drivers offer seats (one-off or repeating weekdays) as a paid cost share, for points or for free. Riders book seats, and money is held in escrow until the driver finishes the ride. Riders get a full refund if the driver declines or cancels, or if they cancel at least an hour before. Egeza takes no commission on shared rides. Drivers earn points for free rides, and there is a private ride chat.

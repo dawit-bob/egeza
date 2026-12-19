@@ -1,9 +1,9 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Search, ArrowRight, Star, Route, Plus, Car, Gift, Users, SlidersHorizontal } from 'lucide-react';
+import { Bell, Search, ArrowRight, Star, Route, Plus, Car, Gift, SlidersHorizontal, ShoppingBag, Footprints, CalendarDays, Building2, Trophy, X } from 'lucide-react';
 import { useMe, useNow, useStore } from '../store';
-import { AdBanner, DownloadApk, Empty, LangPicker, Logo, StandingBanner, TaskCard } from '../components/ui';
-import { CATEGORIES, money } from '../lib';
+import { AdBanner, DownloadApk, Empty, LangPicker, Logo, Sheet, StandingBanner, TaskCard } from '../components/ui';
+import { CATEGORIES, cat, money } from '../lib';
 import { useT } from '../i18n';
 
 export default function Explore() {
@@ -45,70 +45,64 @@ export default function Explore() {
   const openValue = tasks.filter((x) => x.status === 'open' && (x.currency ?? 'ETB') === 'ETB').reduce((a, x) => a + x.budget, 0);
   const member = me.role === 'member';
 
-  const quick = [
-    { to: '/post', icon: <Plus size={22} strokeWidth={2.6} />, label: t('Ask for help'), sub: t('Paid, points or free'), bg: 'var(--accent)' },
-    { to: '/trips', icon: <Car size={22} />, label: t('Heading my way'), sub: openTrips ? t('{n} going now', { n: openTrips }) : t('Pickups and drop-offs'), bg: 'var(--primary-soft)' },
-    { to: '/board', icon: <Gift size={22} />, label: t('Give and borrow'), sub: freeItems ? t('{n} free items', { n: freeItems }) : t('Clothes, tools, baby items'), bg: '#FDE8EF' },
-    { to: '/groups', icon: <Users size={22} />, label: t('My neighborhood'), sub: myGroups.length === 1 ? (groups.find((g) => g.id === myGroups[0])?.name ?? '') : myGroups.length ? t('{n} groups', { n: myGroups.length }) : t('Join your building'), bg: '#EDE7F6' },
-  ];
-
   const now = useNow();
   const rides = useStore((s) => s.rides);
   const meetups = useStore((s) => s.meetups);
   const events = useStore((s) => s.events);
-  const more = [
-    { to: '/rides', e: '🚗', label: t('Rides'), n: rides.filter((r) => r.status === 'open' && r.departAt > now && r.driverId !== me.id && !hidden.has(r.driverId) && (!r.groupId || myGroups.includes(r.groupId))).length },
-    { to: '/buddies', e: '🚶', label: t('Companions'), n: meetups.filter((m) => m.status === 'open' && m.at > now && m.hostId !== me.id && !hidden.has(m.hostId) && (!m.groupId || myGroups.includes(m.groupId))).length },
-    { to: '/community?tab=events', e: '📅', label: t('Events'), n: events.filter((e) => e.status === 'upcoming' && !hidden.has(e.organizerId) && (!e.groupId || myGroups.includes(e.groupId))).length },
-    { to: '/community?tab=awards', e: '🏆', label: t('Kindness Awards'), n: 0 },
-    { to: '/community?tab=challenges', e: '🎯', label: t('Challenges'), n: 0 },
-    { to: '/invite', e: '💌', label: t('Invite friends'), n: 0 },
+  const ok = (owner: string, g?: string) => owner !== me.id && !hidden.has(owner) && (!g || myGroups.includes(g));
+  // One grid for every service, like a super app: icon, short name, live count.
+  const services = [
+    { to: '/post', icon: <Plus size={24} strokeWidth={2.6} />, label: t('Ask for help'), bg: 'var(--accent)', fg: 'var(--ink)', n: 0 },
+    { to: '/rides', icon: <Car size={23} />, label: t('Rides'), bg: '#E0F7FA', fg: '#00838F', n: rides.filter((r) => r.status === 'open' && r.departAt > now && ok(r.driverId, r.groupId)).length },
+    { to: '/trips', icon: <ShoppingBag size={23} />, label: t('Heading my way'), bg: '#FFF4D6', fg: '#B26A00', n: openTrips },
+    { to: '/board', icon: <Gift size={23} />, label: t('Give and borrow'), bg: '#FDE8EF', fg: '#C2185B', n: freeItems },
+    { to: '/buddies', icon: <Footprints size={23} />, label: t('Companions'), bg: '#E8F5E9', fg: '#2E7D32', n: meetups.filter((m) => m.status === 'open' && m.at > now && ok(m.hostId, m.groupId)).length },
+    { to: '/community?tab=events', icon: <CalendarDays size={23} />, label: t('Events'), bg: '#EDE7F6', fg: '#5E35B1', n: events.filter((e) => e.status === 'upcoming' && ok(e.organizerId, e.groupId)).length },
+    { to: '/groups', icon: <Building2 size={23} />, label: t('My groups'), bg: '#E3F2FD', fg: '#1565C0', n: 0 },
+    { to: '/rewards', icon: <Trophy size={23} />, label: t('Rewards'), bg: '#FFF8E1', fg: '#B8860B', n: 0 },
   ];
+  const urgent = list.filter((x) => x.urgent);
+  const active = [catId !== 'all', mode !== 'all', sort !== 'new'].filter(Boolean).length;
 
   return (
-    <div className="page wide">
+    <div className="page wide home">
       <div className="row between">
         <Logo size={32} />
         <div className="row" style={{ gap: 8 }}>
           <LangPicker />
-          {member && <Link to="/rewards" className="chip" style={{ fontWeight: 800 }} aria-label={t('Egeza points')}>🎁 {me.points}</Link>}
           <Link to="/notifications" className="icon-btn" aria-label={t('Notifications')}><Bell size={20} />{unread > 0 && <span className="dot">{unread}</span>}</Link>
         </div>
       </div>
 
-      <div className="col" style={{ gap: 2 }}>
-        <p className="muted">{t('Selam, {name} 👋', { name: me.name.split(' ')[0] })}</p>
-        <h1>{t('What can we help with?')}</h1>
-      </div>
-
-      <DownloadApk banner />
-
-      <div className="row input" style={{ padding: '0 14px' }}>
-        <Search size={18} color="var(--muted)" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks, places…')} aria-label={t('Search tasks, places…')} style={{ border: 0, outline: 0, flex: 1, padding: '13px 0', background: 'transparent', fontSize: 16 }} />
-        <button className="icon-btn" style={{ width: 34, height: 34 }} aria-label={t('Filters')} onClick={() => setFilters((v) => !v)}><SlidersHorizontal size={17} color={filters ? 'var(--primary-dark)' : 'var(--muted)'} /></button>
+      <div className="welcome-card">
+        <div className="row between z1" style={{ alignItems: 'flex-start' }}>
+          <div className="col" style={{ gap: 2, minWidth: 0 }}>
+            <span className="small muted">{t('Selam, {name} 👋', { name: me.name.split(' ')[0] })}</span>
+            <h1 style={{ margin: 0 }}>{t('What can we help with?')}</h1>
+          </div>
+          {member && <Link to="/rewards" className="pts-pill" aria-label={t('Egeza points')}>🎁 <b>{me.points}</b></Link>}
+        </div>
+        <label className="search z1">
+          <Search size={18} color="var(--muted)" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks, places…')} aria-label={t('Search tasks, places…')} />
+          {q && <button onClick={() => setQ('')} aria-label={t('Clear')}><X size={16} /></button>}
+        </label>
       </div>
 
       <StandingBanner />
 
       {member && (
-        <div className="quick-grid">
-          {quick.map((x) => (
-            <Link key={x.to} to={x.to} className="quick" >
-              <span className="qi" style={{ background: x.bg }}>{x.icon}</span>
-              <b>{x.label}</b>
-              <span className="tiny muted">{x.sub}</span>
+        <div className="services">
+          {services.map((x) => (
+            <Link key={x.to} to={x.to} className="svc">
+              <span className="svc-i" style={{ background: x.bg, color: x.fg }}>{x.icon}{x.n > 0 && <span className="svc-n">{x.n}</span>}</span>
+              <span className="svc-l">{x.label}</span>
             </Link>
           ))}
         </div>
       )}
-      {member && (
-        <div className="mini-row">
-          {more.map((x) => (
-            <Link key={x.to} to={x.to} className="mini"><span>{x.e}</span><b>{x.label}</b>{x.n ? <span className="mini-n">{x.n}</span> : null}</Link>
-          ))}
-        </div>
-      )}
+
+      <DownloadApk banner />
 
       {toRate.length > 0 && (
         <Link to={`/task/${toRate[0].id}`} className="card row" style={{ background: 'var(--accent-soft)', border: 0, padding: 14 }}>
@@ -123,35 +117,41 @@ export default function Explore() {
         <div className="grid">{route.slice(0, 4).map((x) => <TaskCard key={x.id} task={x} />)}</div>
       </>)}
 
-      <div className="chips">
-        <button className={`chip ${catId === 'all' ? 'on' : ''}`} onClick={() => setCat('all')}>{t('All')}</button>
-        {CATEGORIES.map((c) => <button key={c.id} className={`chip ${catId === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>{c.emoji} {t(c.label)}</button>)}
-      </div>
+      {urgent.length > 0 && (<>
+        <div className="section-title row" style={{ gap: 6, color: '#C62828' }}>🚨 {t('Urgent near you')}</div>
+        <div className="grid">{urgent.slice(0, 2).map((x) => <TaskCard key={x.id} task={x} />)}</div>
+      </>)}
 
-      <div className="seg">
-        {(['all', 'ETB', 'PTS', 'FREE'] as const).map((m) => <button key={m} className={type === m ? 'on' : ''} onClick={() => setType(m)}>{t(m === 'all' ? 'All' : m === 'ETB' ? 'Paid' : m === 'PTS' ? 'Points' : 'Free favor')}</button>)}
+      <div className="feed-head">
+        <h2 style={{ margin: 0 }}>{t('Help nearby')}</h2>
+        <button className={`filter-btn ${active ? 'on' : ''}`} onClick={() => setFilters(true)}><SlidersHorizontal size={16} /> {t('Filters')}{active > 0 && <span className="svc-n" style={{ position: 'static' }}>{active}</span>}</button>
       </div>
+      <div className="chips" style={{ marginTop: -6 }}>
+        {(['all', 'ETB', 'PTS', 'FREE'] as const).map((m) => <button key={m} className={`chip ${type === m ? 'on' : ''}`} onClick={() => setType(m)}>{m === 'all' ? t('All') : m === 'ETB' ? `💵 ${t('Paid')}` : m === 'PTS' ? `🎁 ${t('Points')}` : `💛 ${t('Free favor')}`}</button>)}
+        <button className={`chip ${mode === 'near' ? 'on' : ''}`} onClick={() => setMode(mode === 'near' ? 'all' : 'near')}>📍 {t('Near me')}</button>
+        {catId !== 'all' && <button className="chip on" onClick={() => setCat('all')}>{cat(catId).emoji} {t(cat(catId).label)} ✕</button>}
+      </div>
+      <span className="tiny muted" style={{ marginTop: -8 }}>{t(list.length === 1 ? '{n} open task' : '{n} open tasks', { n: list.length })} · {t('{amount} in escrow right now', { amount: money(openValue) })}</span>
 
-      {filters && (
-        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <div className="seg" style={{ flex: '1 1 220px', maxWidth: 360 }}>
-            {(['all', 'near', 'remote'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m === 'all' ? 'Anywhere' : m === 'near' ? 'Near me' : 'Remote')}</button>)}
-          </div>
-          <select className="chip" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t('Sort')}>
-            <option value="new">{t('Newest')}</option>
-            <option value="price">{t('Highest pay')}</option>
-            <option value="due">{t('Due soon')}</option>
-          </select>
+      <Sheet open={filters} onClose={() => setFilters(false)}>
+        <h2>{t('Filters')}</h2>
+        <div className="section-title" style={{ margin: 0 }}>{t('Category')}</div>
+        <div className="cat-grid">
+          <button className={`cat-opt ${catId === 'all' ? 'on' : ''}`} onClick={() => setCat('all')}><span>✨</span>{t('All')}</button>
+          {CATEGORIES.map((c) => <button key={c.id} className={`cat-opt ${catId === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}><span>{c.emoji}</span>{t(c.label)}</button>)}
         </div>
-      )}
+        <div className="section-title" style={{ margin: 0 }}>{t('Where')}</div>
+        <div className="seg">{(['all', 'near', 'remote'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m === 'all' ? 'Anywhere' : m === 'near' ? 'Near me' : 'Remote')}</button>)}</div>
+        <div className="section-title" style={{ margin: 0 }}>{t('Sort')}</div>
+        <div className="seg">{(['new', 'price', 'due'] as const).map((m) => <button key={m} className={sort === m ? 'on' : ''} onClick={() => setSort(m)}>{t(m === 'new' ? 'Newest' : m === 'price' ? 'Highest pay' : 'Due soon')}</button>)}</div>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn outline grow" onClick={() => { setCat('all'); setMode('all'); setSort('new'); setType('all'); }}>{t('Reset')}</button>
+          <button className="btn primary grow" onClick={() => setFilters(false)}>{t('Show {n} tasks', { n: list.length })}</button>
+        </div>
+      </Sheet>
 
-      <div className="row between">
-        <div className="section-title">{t(list.length === 1 ? '{n} open task' : '{n} open tasks', { n: list.length })}</div>
-        <span className="tiny muted">{t('{amount} in escrow right now', { amount: money(openValue) })}</span>
-      </div>
-
-      <div className="grid">{list.map((x, i) => <Fragment key={x.id}><TaskCard task={x} />{i === Math.min(2, list.length - 1) && <AdBanner placement="feed" />}</Fragment>)}</div>
-      {!list.length && <Empty emoji="🔍" title={t('No tasks match')} text={t('Try another category or clear your search.')} />}
+      <div className="grid">{list.filter((x) => !urgent.slice(0, 2).includes(x)).map((x, i) => <Fragment key={x.id}><TaskCard task={x} />{i === Math.min(2, list.length - 1) && <AdBanner placement="feed" />}</Fragment>)}</div>
+      {!list.length && <Empty emoji="🔍" title={t('No tasks match')} text={t('Try another category or clear your search.')} action={<button className="btn outline sm" onClick={() => { setCat('all'); setMode('all'); setType('all'); setQ(''); }}>{t('Clear filters')}</button>} />}
     </div>
   );
 }
