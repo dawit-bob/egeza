@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { ShieldCheck, Sparkles, Wallet, ChevronRight, BadgeCheck, Gift } from 'lucide-react';
 import { useStore } from '../store';
-import { Avatar, LangSwitcher, Logo, Sheet, UserRating } from '../components/ui';
+import { Avatar, DownloadApk, LangSwitcher, Logo, Sheet, UserRating } from '../components/ui';
 import { useT } from '../i18n';
 import { CATEGORIES } from '../lib';
-import { isNativeApp } from '../pwa';
 
 export default function Welcome() {
   const users = useStore((s) => s.users);
@@ -35,6 +34,8 @@ export default function Welcome() {
         <p className="muted" style={{ position: 'relative', zIndex: 1 }}>{t('Egeza connects people who need tasks done with trusted neighbours who can do them. Every payment is held in escrow until the job is done.')}</p>
       </div>
 
+      <DownloadApk />
+
       <div className="col" style={{ gap: 10 }}>
         {[
           { i: <Sparkles size={20} />, t: 'Post any task in 60 seconds', d: 'Cleaning, errands, repairs, tutoring and more.' },
@@ -51,9 +52,6 @@ export default function Welcome() {
       </div>
 
       <button className="btn primary block" onClick={() => setOpen(true)}>{t('Create my account')}</button>
-      {/android/i.test(navigator.userAgent) && !isNativeApp() && (
-        <a className="btn accent block" href="./Egeza.apk" download>{t('Download the Android app (APK)')}</a>
-      )}
 
       </div>
       <div className="welcome-right col" style={{ gap: 10 }}>

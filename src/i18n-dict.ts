@@ -790,4 +790,6 @@ export const DICT: Record<string, [string, string]> = {
   'Inappropriate content': ['ተገቢ ያልሆነ ይዘት', 'Qabiyyee hin malle'],
   'Second offence': ['ሁለተኛ ጥፋት', 'Yakka lammaffaa'],
   '1 neighbour is heading out now. Ask them to bring something.': ['1 ጎረቤት አሁን ወደ ውጭ እየሄደ ነው። የሆነ ነገር እንዲያመጣልዎ ይጠይቁ።', 'Ollaan 1 amma gara alaa deemaa jira. Waan tokko akka siif fidu gaafadhu.'],
+  'Android 8.0 or newer · version {v} · about {mb} MB': ['አንድሮይድ 8.0 ወይም ከዚያ በላይ · ስሪት {v} · {mb} ሜባ ገደማ', 'Android 8.0 ykn isaa ol · version {v} · MB {mb} naannoo'],
+  'On iPhone, use the web app: tap Share, then Add to Home Screen.': ['በአይፎን ላይ የድር መተግበሪያውን ይጠቀሙ፦ Share ይንኩ፣ ከዚያ Add to Home Screen ይምረጡ።', 'iPhone irratti appii weebii fayyadami: Share tuqi, achiis Add to Home Screen fili.'],
 };

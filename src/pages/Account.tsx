@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard } from 'lucide-react';
 import { SafetyActions } from './Safety';
 import { ratingOf, useMe, useNow, useStore } from '../store';
-import { Avatar, BackBar, Empty, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, toast } from '../components/ui';
+import { Avatar, BackBar, DownloadApk, Empty, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, toast } from '../components/ui';
 import { useT } from '../i18n';
 import { PAYMENT_METHODS, ago, amt, money, monthYear } from '../lib';
 import { useInstallPrompt } from '../pwa';
@@ -60,6 +60,8 @@ export function Account() {
         {me.role === 'support' && <Item to="/support" icon={<Headset size={19} />} label={t('Support desk')} right={tier3 ? <span className="badge b-dispute">{tier3}</span> : null} />}
         {install.canInstall && <Item icon={<Download size={19} />} label={t('Install Egeza app')} onClick={install.prompt} />}
       </div>
+
+      <DownloadApk />
 
       <div className="section-title">{t('Language')}</div>
       <LangSwitcher />

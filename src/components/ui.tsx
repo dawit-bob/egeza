@@ -253,3 +253,21 @@ export function StandingBanner() {
     </Link>
   );
 }
+
+// ── Android APK download (hidden inside the Android app itself)
+import { Download, Smartphone } from 'lucide-react';
+import { isIOS, isNativeApp } from '../pwa';
+export const APK_URL = 'https://dawit-bob.github.io/egeza/Egeza.apk';
+export function DownloadApk({ compact = false }: { compact?: boolean }) {
+  const t = useT();
+  if (isNativeApp()) return null;
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <a className={`btn accent block ${compact ? 'sm' : ''}`} href={APK_URL} download="Egeza.apk" rel="noopener">
+        <Download size={18} /> {t('Download the Android app (APK)')}
+      </a>
+      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0', mb: 6.6 })}</span>
+      {isIOS() && <span className="tiny muted center"><Smartphone size={12} /> {t('On iPhone, use the web app: tap Share, then Add to Home Screen.')}</span>}
+    </div>
+  );
+}

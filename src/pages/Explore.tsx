@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Fragment } from 'react';
 import { Bell, Search, ArrowRight, Wallet, Gift, Car, Star, Route } from 'lucide-react';
 import { useMe, useStore } from '../store';
-import { AdBanner, Empty, Logo, StandingBanner, TaskCard } from '../components/ui';
+import { AdBanner, DownloadApk, Empty, Logo, StandingBanner, TaskCard } from '../components/ui';
 import { CATEGORIES, money } from '../lib';
 import { useT } from '../i18n';
 
@@ -115,6 +115,7 @@ export default function Explore() {
       </div>
 
       <div className="grid">{list.map((x, i) => <Fragment key={x.id}><TaskCard task={x} />{i === Math.min(2, list.length - 1) && <AdBanner placement="feed" />}</Fragment>)}</div>
+      <div style={{ maxWidth: 420, width: '100%', margin: '8px auto 0' }}><DownloadApk compact /></div>
       {!list.length && <Empty emoji="🔍" title={t('No tasks match')} text={t('Try another category or clear your search.')} />}
     </div>
   );
