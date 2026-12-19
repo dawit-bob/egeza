@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import type {
   Params, Dispute, EvidenceCheck, Message, Notification, Offer, Proof, Review, Task, Transaction, User,
 } from './types';
-import { MAX_AMOUNT, AUTO_APPROVE_HOURS, HOUR, SERVICE_FEE, TIER1_HOURS, TIER2_HOURS, money, uid } from './lib';
+import { MAX_AMOUNT, PAYMENT_IDS, AUTO_APPROVE_HOURS, HOUR, SERVICE_FEE, TIER1_HOURS, TIER2_HOURS, money, uid } from './lib';
 import { seed } from './seed';
 
 export interface NewTask {
@@ -174,13 +174,12 @@ export const useStore = create<Store>()(
           if (!me || me.role !== 'member') return { error: 'Not allowed' };
           t = { ...t, budget: r2(t.budget), title: clip(t.title, 80).trim(), description: clip(t.description, 2000), location: clip(t.location, 120) };
           if (!okAmount(t.budget) || t.title.length < 3 || !Number.isFinite(t.dueDate)) return { error: 'Please check the task details.' };
-          if (t.paymentMethod === 'wallet' && me.wallet < t.budget) return { error: 'Your wallet balance is too low. Choose another payment method or top up.' };
+          if (!PAYMENT_IDS.includes(t.paymentMethod)) return { error: 'Choose Chapa, CBE Birr or telebirr.' };
           const task: Task = {
             ...t, id: uid('task'), posterId: me.id, status: 'open', escrow: 'held', createdAt: now(), reviewedBy: [],
           };
           set((s) => ({
             tasks: [task, ...s.tasks],
-            users: t.paymentMethod === 'wallet' ? s.users.map((u) => (u.id === me.id ? { ...u, wallet: u.wallet - t.budget } : u)) : s.users,
             transactions: [tx(me.id, 'escrow_hold', -t.budget, 'Escrow funded via {method}: {title}', task.id, { method: t.paymentMethod, title: t.title }), ...s.transactions],
             notifications: [notify(me.id, '{amount} is now held safely in escrow for “{title}”.', `/task/${task.id}`, 'escrow', { amount: money(t.budget), title: t.title }), ...s.notifications],
             messages: [...s.messages, sys(`task:${task.id}`, 'Task posted. {amount} held in escrow.', { amount: money(t.budget) })],
@@ -219,14 +218,12 @@ export const useStore = create<Store>()(
           if (!offer || !task || offer.status !== 'pending' || task.status !== 'open' || task.posterId !== s.meId) return { error: 'Not allowed' };
           const poster = s.users.find((u) => u.id === task.posterId)!;
           const diff = offer.amount - task.budget;
-          if (diff > 0 && task.paymentMethod === 'wallet' && poster.wallet < diff) return { error: 'You need {amount} more in your wallet to accept this offer.', params: { amount: money(diff) } };
           const doer = s.users.find((u) => u.id === offer.doerId)!;
           set((s) => {
             const txs: Transaction[] = [];
             let users = s.users;
             if (diff > 0) {
               txs.push(tx(poster.id, 'escrow_topup', -diff, 'Escrow top-up: {title}', task.id, { title: task.title }));
-              if (task.paymentMethod === 'wallet') users = users.map((u) => (u.id === poster.id ? { ...u, wallet: u.wallet - diff } : u));
             } else if (diff < 0) {
               txs.push(tx(poster.id, 'escrow_refund', -diff, 'Escrow adjusted to accepted offer: {title}', task.id, { title: task.title }));
               users = users.map((u) => (u.id === poster.id ? { ...u, wallet: u.wallet - diff } : u));

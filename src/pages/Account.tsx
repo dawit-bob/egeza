@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowDownToLine, ArrowUpFromLine, Download } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download } from 'lucide-react';
 import { ratingOf, useMe, useNow, useStore } from '../store';
 import { Avatar, BackBar, Empty, LangSwitcher, Sheet, Stars, UserRating, toast } from '../components/ui';
 import { useT } from '../i18n';
@@ -132,7 +132,6 @@ export function Wallet() {
         </div>
       </div>
       <div className="row">
-        <button className="btn ghost grow" onClick={() => { setAmount(''); setSheet('top'); }}><ArrowDownToLine size={18} /> {t('Top up')}</button>
         <button className="btn accent grow" onClick={() => { setAmount(String(me.wallet)); setSheet('out'); }}><ArrowUpFromLine size={18} /> {t('Withdraw')}</button>
       </div>
       <div className="section-title">{t('Activity')}</div>
@@ -149,7 +148,7 @@ export function Wallet() {
         <h2>{sheet === 'top' ? t('Top up wallet') : t('Withdraw earnings')}</h2>
         <input className="input" inputMode="decimal" value={amount} maxLength={9} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} placeholder="ETB 0" aria-label={t('Amount')} style={{ fontSize: 28, fontWeight: 900, textAlign: 'center' }} />
         <div className="col" style={{ gap: 8 }}>
-          {PAYMENT_METHODS.filter((p) => p.id !== 'wallet').map((p) => (
+          {PAYMENT_METHODS.map((p) => (
             <button key={p.id} className={`option ${method === p.id ? 'on' : ''}`} onClick={() => setMethod(p.id)}><span className="radio" /><div className="grow col" style={{ gap: 1 }}><b>{t(p.label)}</b><span className="tiny muted">{t(p.hint)}</span></div></button>
           ))}
         </div>

@@ -6,15 +6,15 @@ import type { Task, User } from '../types';
 import { useStore, ratingOf, useNow } from '../store';
 import { ago, cat, money, dateLabel } from '../lib';
 import { LANGS, useLang, useT } from '../i18n';
+import { LOGO_DOTS, LOGO_PATHS, LOGO_RATIO, LOGO_VIEWBOX } from '../logo';
 import { Globe } from 'lucide-react';
 
-export function Logo({ size = 30 }: { size?: number }) {
-  // Wordmark: turquoise "Egeza" with playful warm-yellow dots on the "z"
+export function Logo({ size = 30, mono = false }: { size?: number; mono?: boolean }) {
+  // The original Egeza wordmark: turquoise letters with warm-yellow accent dots on the "z".
   return (
-    <svg height={size} viewBox="0 0 150 52" aria-label="Egeza" role="img">
-      <text x="0" y="40" fontFamily="'Nunito Variable', system-ui, sans-serif" fontWeight="900" fontSize="44" fill="#00BCD4" letterSpacing="-1.5">Egeza</text>
-      <circle cx="94" cy="7" r="5" fill="#FFC107" />
-      <circle cx="106" cy="11" r="3.2" fill="#FFC107" />
+    <svg height={size} width={size * LOGO_RATIO} viewBox={LOGO_VIEWBOX} aria-label="Egeza" role="img">
+      <g fill={mono ? '#FFFFFF' : '#16BDD4'}>{LOGO_PATHS.map((d, i) => <path key={i} d={d} />)}</g>
+      <g fill="#FDC716">{LOGO_DOTS.map(([cx, cy, r], i) => <circle key={i} cx={cx} cy={cy} r={r} />)}</g>
     </svg>
   );
 }

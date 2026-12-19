@@ -20,11 +20,11 @@ export const CATEGORIES = [
 ];
 
 export const PAYMENT_METHODS = [
-  { id: 'telebirr', label: 'telebirr', hint: 'Mobile money' },
-  { id: 'cbebirr', label: 'CBE Birr', hint: 'Commercial Bank of Ethiopia' },
   { id: 'chapa', label: 'Chapa', hint: 'Card or bank via Chapa' },
-  { id: 'wallet', label: 'Egeza wallet', hint: 'Use your balance' },
+  { id: 'cbebirr', label: 'CBE Birr', hint: 'Commercial Bank of Ethiopia' },
+  { id: 'telebirr', label: 'telebirr', hint: 'Mobile money' },
 ];
+export const PAYMENT_IDS = PAYMENT_METHODS.map((p) => p.id);
 
 export const cat = (id: string) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1];
 

@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist-native',
   android: { backgroundColor: '#FAF9F6' },
   plugins: {
-    SplashScreen: { launchShowDuration: 1200, backgroundColor: '#00BCD4', showSpinner: false },
+    SplashScreen: { launchShowDuration: 1200, backgroundColor: '#FAF9F6', showSpinner: false },
     StatusBar: { style: 'LIGHT', backgroundColor: '#FAF9F6', overlaysWebView: false },
   },
 };

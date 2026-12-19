@@ -38,7 +38,7 @@ export default function Welcome() {
         {[
           { i: <Sparkles size={20} />, t: 'Post any task in 60 seconds', d: 'Cleaning, errands, repairs, tutoring and more.' },
           { i: <ShieldCheck size={20} />, t: 'Escrow-protected payments', d: 'Money is held safely and released only when you approve.' },
-          { i: <Wallet size={20} />, t: 'Paid with telebirr, CBE Birr or Chapa', d: 'Doers withdraw earnings straight to mobile money.' },
+          { i: <Wallet size={20} />, t: 'Pay with Chapa, CBE Birr or telebirr', d: 'Doers withdraw earnings straight to mobile money.' },
         ].map((x) => (
           <div key={x.t} className="row card flat" style={{ padding: 14 }}>
             <div className="cat-emoji" style={{ color: 'var(--primary-dark)' }}>{x.i}</div>

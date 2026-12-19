@@ -110,7 +110,7 @@ export default function PostTask() {
             {PAYMENT_METHODS.map((p) => (
               <button key={p.id} className={`option ${method === p.id ? 'on' : ''}`} onClick={() => setMethod(p.id)}>
                 <span className="radio" />
-                <div className="grow col" style={{ gap: 1 }}><b>{t(p.label)}</b><span className="tiny muted">{p.id === 'wallet' ? t('Balance: {amount}', { amount: money(me.wallet) }) : t(p.hint)}</span></div>
+                <div className="grow col" style={{ gap: 1 }}><b>{t(p.label)}</b><span className="tiny muted">{t(p.hint)}</span></div>
               </button>
             ))}
           </div>

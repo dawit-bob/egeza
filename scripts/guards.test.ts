@@ -18,8 +18,9 @@ ok(!S().offers.some((o) => o.taskId === 'task_garden'), 'invalid offer amount ac
 // 4. Support cannot post tasks; invalid budgets rejected
 as('u_support'); ok(typeof S().postTask({ title: 'x task title', description: '', category: 'other', location: 'A', remote: false, dueDate: Date.now(), budget: 100, paymentMethod: 'telebirr', requiresPhoto: false }) === 'object', 'support posted task');
 as('u_luna'); ok(typeof S().postTask({ title: 'Bad budget', description: '', category: 'other', location: 'A', remote: false, dueDate: Date.now(), budget: -10, paymentMethod: 'telebirr', requiresPhoto: false }) === 'object', 'negative budget accepted');
-// 5. Wallet overspend blocked
-ok(typeof S().postTask({ title: 'Too expensive', description: '', category: 'other', location: 'A', remote: false, dueDate: Date.now(), budget: 999999, paymentMethod: 'wallet', requiresPhoto: false }) === 'object', 'wallet overspend accepted');
+// 5. Only Chapa, CBE Birr or telebirr accepted as payment
+ok(typeof S().postTask({ title: 'Wallet pay', description: '', category: 'other', location: 'A', remote: false, dueDate: Date.now(), budget: 500, paymentMethod: 'wallet', requiresPhoto: false }) === 'object', 'non-Chapa/CBE/telebirr payment accepted');
+ok(typeof S().postTask({ title: 'Chapa pay ok', description: '', category: 'other', location: 'A', remote: false, dueDate: Date.now(), budget: 500, paymentMethod: 'chapa', requiresPhoto: false }) !== 'object', 'chapa payment rejected');
 // 6. Only the doer can submit completion; only poster can approve
 as('u_abel'); S().submitCompletion('task_clean', { photos: ['data:image/jpeg;base64,AAA'], note: 'hack', geo: null }); ok(task('task_clean').status === 'in_progress', 'non-doer submitted completion');
 as('u_hanna'); S().approveCompletion('task_laptop'); ok(task('task_laptop').status === 'pending_review', 'doer approved own work');

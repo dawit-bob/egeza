@@ -62,7 +62,7 @@ export const DICT: Record<string, [string, string]> = {
   'Cleaning, errands, repairs, tutoring and more.': ['ጽዳት፣ መላላክ፣ ጥገና፣ ማስጠናት እና ሌሎችም።', 'Qulqulleessuu, ergaa, suphaa, barsiisuu fi kkf.'],
   'Escrow-protected payments': ['በአደራ የተጠበቁ ክፍያዎች', 'Kaffaltii amanaadhaan eegame'],
   'Money is held safely and released only when you approve.': ['ገንዘቡ በደህንነት ተይዞ የሚለቀቀው እርስዎ ሲያረጋግጡ ብቻ ነው።', 'Maallaqni nageenyaan qabamee kan gadhiifamu yeroo ati mirkaneessite qofa.'],
-  'Paid with telebirr, CBE Birr or Chapa': ['በቴሌብር፣ በሲቢኢ ብር ወይም በቻፓ ይክፈሉ', 'telebirr, CBE Birr ykn Chapa’n kaffali'],
+  'Pay with Chapa, CBE Birr or telebirr': ['በቻፓ፣ በሲቢኢ ብር ወይም በቴሌብር ይክፈሉ', 'Chapa, CBE Birr ykn telebirr’n kaffali'],
   'Doers withdraw earnings straight to mobile money.': ['ሰራተኞች ገቢያቸውን በቀጥታ ወደ ሞባይል ገንዘብ ያወጣሉ።', 'Hojjettoonni galii isaanii kallattiin gara maallaqa moobaayilaatti baafatu.'],
   'Create my account': ['መለያዬን ፍጠር', 'Herrega koo uumi'],
   'Download the Android app (APK)': ['የአንድሮይድ መተግበሪያውን ያውርዱ (APK)', 'Appii Android buusi (APK)'],
@@ -410,6 +410,7 @@ export const DICT: Record<string, [string, string]> = {
   'Top-up via {method}': ['በ{method} መሙላት', '{method}n guutuu'],
   'Withdrawal to {method}': ['ወደ {method} ማውጣት', 'Gara {method}tti baasuu'],
   'No response within 48 hours. Escrow auto-released to the doer. ⏱️': ['በ48 ሰዓት ውስጥ ምላሽ አልተሰጠም። አደራው በራሱ ለሰራተኛው ተለቋል። ⏱️', 'Sa’aatii 48 keessatti deebiin hin kennamne. Amanaan ofumaan hojjetaaf gadhiifameera. ⏱️'],
+  'Choose Chapa, CBE Birr or telebirr.': ['ቻፓ፣ ሲቢኢ ብር ወይም ቴሌብር ይምረጡ።', 'Chapa, CBE Birr ykn telebirr fili.'],
   'Not allowed': ['አይፈቀድም', 'Hin hayyamamu'],
   'Please check the task details.': ['እባክዎ የስራውን ዝርዝር ያረጋግጡ።', 'Maaloo bal’ina hojii mirkaneessi.'],
 };
