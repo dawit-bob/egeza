@@ -277,3 +277,8 @@ img { max-width: 100%; }
 .form-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
 @media (min-width: 600px) { .form-grid { grid-template-columns: 1fr 1fr; } }
 .otp { font-size: 26px; letter-spacing: .4em; text-align: center; font-weight: 900; }
+.lang-pick { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px 0 9px; border-radius: 12px; background: #fff; border: 1px solid var(--line); font-weight: 800; font-size: 13px; flex-shrink: 0; color: var(--ink); cursor: pointer; }
+.lang-pick select { border: 0; background: transparent; font: inherit; color: inherit; outline: 0; appearance: none; -webkit-appearance: none; padding: 0 2px; cursor: pointer; }
+.lang-pick:focus-within { border-color: var(--primary); }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+@media (max-width: 374px) { .hide-xs { display: none !important; } }

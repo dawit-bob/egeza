@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Fragment } from 'react';
 import { Bell, Search, ArrowRight, Wallet, Gift, Car, Star, Route } from 'lucide-react';
 import { useMe, useStore } from '../store';
-import { AdBanner, DownloadApk, Empty, Logo, StandingBanner, TaskCard } from '../components/ui';
+import { AdBanner, DownloadApk, Empty, LangPicker, Logo, StandingBanner, TaskCard } from '../components/ui';
 import { CATEGORIES, money } from '../lib';
 import { useT } from '../i18n';
 
@@ -44,8 +44,9 @@ export default function Explore() {
       <div className="row between">
         <Logo size={32} />
         <div className="row">
+          <LangPicker />
           {me.role === 'member' && <Link to="/rewards" className="chip" style={{ fontWeight: 800 }} aria-label={t('Egeza points')}><Gift size={15} /> {me.points}</Link>}
-          <Link to="/wallet" className="icon-btn" aria-label={t('Wallet')}><Wallet size={20} /></Link>
+          <Link to="/wallet" className="icon-btn hide-xs" aria-label={t('Wallet')}><Wallet size={20} /></Link>
           <Link to="/notifications" className="icon-btn" aria-label={t('Notifications')}><Bell size={20} />{unread > 0 && <span className="dot">{unread}</span>}</Link>
         </div>
       </div>

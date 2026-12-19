@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Send, ImagePlus } from 'lucide-react';
 import { useMe, useNow, useStore } from '../store';
-import { Avatar, BackBar, Empty, StatusBadge } from '../components/ui';
+import { Avatar, BackBar, Empty, StatusBadge, LangPicker } from '../components/ui';
 import { ago, compressImage } from '../lib';
 import type { Message } from '../types';
 import { useT } from '../i18n';
@@ -95,7 +95,7 @@ export function Inbox() {
   }, [me.id, s.notifications]);
   return (
     <div className="page">
-      <h1>{t('Messages')}</h1>
+      <div className="page-head"><h1>{t('Messages')}</h1><LangPicker /></div>
       {disputes.map((d) => {
         const task = s.tasks.find((x) => x.id === d.taskId)!;
         return (

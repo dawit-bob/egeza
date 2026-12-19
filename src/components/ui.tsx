@@ -110,6 +110,7 @@ export function BackBar({ title, right }: { title?: string; right?: ReactNode })
       <button className="icon-btn" onClick={() => (window.history.length > 1 ? nav(-1) : nav('/'))} aria-label={t('Back')}><ArrowLeft size={20} /></button>
       <h2 className="ellipsis">{title}</h2>
       {right}
+      <LangPicker />
     </div>
   );
 }
@@ -264,7 +265,7 @@ export function DownloadApk({ compact = false, banner = false }: { compact?: boo
   if (banner) return (
     <a className="card row" href={APK_URL} download="Egeza.apk" rel="noopener" style={{ background: 'var(--accent)', border: 0, padding: 14, color: 'var(--ink)' }}>
       <div className="cat-emoji" style={{ background: '#fff', color: 'var(--ink)' }}><Smartphone size={20} /></div>
-      <div className="grow col" style={{ gap: 2, minWidth: 0 }}><b>{t('Get the Egeza Android app')}</b><span className="tiny">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0', mb: 6.6 })}</span></div>
+      <div className="grow col" style={{ gap: 2, minWidth: 0 }}><b>{t('Get the Egeza Android app')}</b><span className="tiny">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0.1', mb: 6.6 })}</span></div>
       <span className="btn sm" style={{ background: '#fff', flexShrink: 0 }}><Download size={16} /> {t('Download')}</span>
     </a>
   );
@@ -273,8 +274,21 @@ export function DownloadApk({ compact = false, banner = false }: { compact?: boo
       <a className={`btn accent block ${compact ? 'sm' : ''}`} href={APK_URL} download="Egeza.apk" rel="noopener">
         <Download size={18} /> {t('Download the Android app (APK)')}
       </a>
-      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0', mb: 6.6 })}</span>
+      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0.1', mb: 6.6 })}</span>
       {isIOS() && <span className="tiny muted center"><Smartphone size={12} /> {t('On iPhone, use the web app: tap Share, then Add to Home Screen.')}</span>}
     </div>
+  );
+}
+
+/** Compact language picker for page headers: visible on every screen. */
+export function LangPicker() {
+  const { lang, setLang } = useLang();
+  return (
+    <label className="lang-pick" title="Language / ቋንቋ / Afaan">
+      <Globe size={15} />
+      <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} aria-label="Language / ቋንቋ / Afaan">
+        {LANGS.map((l) => <option key={l.id} value={l.id}>{l.short}</option>)}
+      </select>
+    </label>
   );
 }

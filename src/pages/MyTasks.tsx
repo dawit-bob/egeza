@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMe, useStore } from '../store';
-import { Empty, TaskCard } from '../components/ui';
+import { Empty, LangPicker, TaskCard } from '../components/ui';
 import { amt, money } from '../lib';
 import { useT } from '../i18n';
 
@@ -22,7 +22,7 @@ export default function MyTasks() {
 
   return (
     <div className="page wide">
-      <h1>{t('My tasks')}</h1>
+      <div className="page-head"><h1>{t('My tasks')}</h1><LangPicker /></div>
       <div className="row">
         <div className="stat"><div className="tiny muted bold">{t('In escrow')}</div><div className="v">{money(held)}</div></div>
         <div className="stat"><div className="tiny muted bold">{t('Earned')}</div><div className="v">{money(earned)}</div></div>

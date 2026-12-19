@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, MapPin, Wifi, Camera, CheckCircle2 } from 'lucide-react';
 import { useMe, useNow, useStore } from '../store';
-import { BackBar, toast } from '../components/ui';
+import { BackBar, LangPicker, toast } from '../components/ui';
 import { CATEGORIES, HOUR, NO_SHOW_MINUTES, PAYMENT_METHODS, SERVICE_FEE, amt, cancelFee, cat, money } from '../lib';
 import { useT } from '../i18n';
 
@@ -56,6 +56,7 @@ export default function PostTask() {
   if (doneId) return (
     <div className="page no-tabs" style={{ justifyContent: 'center', minHeight: '90dvh', textAlign: 'center', alignItems: 'center' }}>
       <div style={{ width: 96, height: 96, borderRadius: 32, background: 'var(--primary-soft)', display: 'grid', placeItems: 'center' }}><CheckCircle2 size={52} color="var(--primary)" /></div>
+      <div style={{ position: 'absolute', top: 16, right: 16 }}><LangPicker /></div>
       <h1>{t('Your task is live!')}</h1>
       <p className="muted" style={{ maxWidth: 320 }}>{t('{amount} is held safely in escrow. Doers nearby are being notified and offers will appear on your task.', { amount: A(b) })}</p>
       <button className="btn primary block" onClick={() => nav(`/task/${doneId}`, { replace: true })}>{t('View my task')}</button>

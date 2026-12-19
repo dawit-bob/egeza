@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard } from 'lucide-react';
 import { SafetyActions } from './Safety';
 import { ratingOf, useMe, useNow, useStore } from '../store';
-import { Avatar, BackBar, DownloadApk, Empty, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, toast } from '../components/ui';
+import { Avatar, BackBar, DownloadApk, Empty, LangPicker, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, toast } from '../components/ui';
 import { useT } from '../i18n';
 import { PAYMENT_METHODS, ago, amt, money, monthYear } from '../lib';
 import { useInstallPrompt } from '../pwa';
@@ -31,6 +31,7 @@ export function Account() {
   const openReports = s.reports.filter((r) => r.status === 'open').length + s.sanctions.filter((x) => x.appeal?.status === 'pending').length;
   return (
     <div className="page">
+      <div className="page-head"><h1>{t('Account')}</h1><LangPicker /></div>
       <StandingBanner />
       <div className="card col" style={{ alignItems: 'center', gap: 8, padding: 22 }}>
         <Avatar user={me} size={76} />
