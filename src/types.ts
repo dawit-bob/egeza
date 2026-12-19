@@ -1,3 +1,5 @@
+export type Params = Record<string, string | number>;
+
 export type Role = 'member' | 'support';
 
 export interface User {
@@ -70,6 +72,7 @@ export interface EvidenceCheck {
   label: string;
   passed: boolean;
   detail: string;
+  dp?: Params; // params for detail
 }
 
 export interface Dispute {
@@ -92,7 +95,8 @@ export interface Message {
   id: string;
   threadId: string; // task:<id> or dispute:<id>
   senderId: string; // 'system' for system events
-  text: string;
+  text: string; // English template, translated at render time
+  params?: Params;
   image?: string;
   createdAt: number;
 }
@@ -100,7 +104,8 @@ export interface Message {
 export interface Notification {
   id: string;
   userId: string;
-  text: string;
+  text: string; // English template, translated at render time
+  params?: Params;
   link: string;
   createdAt: number;
   read: boolean;
@@ -114,6 +119,7 @@ export interface Transaction {
   type: 'escrow_hold' | 'escrow_topup' | 'escrow_refund' | 'payout' | 'fee' | 'withdraw' | 'topup';
   amount: number; // positive = money in to user wallet/escrow perspective, see label
   label: string;
+  params?: Params;
   createdAt: number;
 }
 

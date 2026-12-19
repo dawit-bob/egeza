@@ -44,22 +44,22 @@ export function seed(now: number) {
   ];
 
   const messages: Message[] = [
-    { id: 'm1', threadId: 'task:task_clean', senderId: 'system', text: 'Luna Solomon accepted Hanna Bekele’s offer of ETB 900. Task is now in progress.', createdAt: now - 20 * HOUR },
+    { id: 'm1', threadId: 'task:task_clean', senderId: 'system', text: '{poster} accepted {doer}\'s offer of {amount}. Task is now in progress.', params: { poster: 'Luna Solomon', doer: 'Hanna Bekele', amount: 'ETB 900' }, createdAt: now - 20 * HOUR },
     { id: 'm2', threadId: 'task:task_clean', senderId: 'u_hanna', text: 'Selam Luna! I will come tomorrow at 9am. Is parking available?', createdAt: now - 19 * HOUR },
     { id: 'm3', threadId: 'task:task_clean', senderId: 'u_luna', text: 'Yes, ask the guard for spot 12. See you then 🙏', createdAt: now - 18 * HOUR },
-    { id: 'm4', threadId: 'task:task_laptop', senderId: 'system', text: 'Hanna Bekele marked the task complete. Auto-approval in 48h.', createdAt: now - 6 * HOUR },
+    { id: 'm4', threadId: 'task:task_laptop', senderId: 'system', text: '{name} marked the task complete. Auto-approval in 48h.', params: { name: 'Hanna Bekele' }, createdAt: now - 6 * HOUR },
   ];
 
   const notifications: Notification[] = [
-    { id: 'n1', userId: 'u_luna', text: 'Hanna Bekele marked “Fix slow laptop & install Office” as complete. Please review within 48 hours.', link: '/task/task_laptop', createdAt: now - 6 * HOUR, read: false, kind: 'task' },
-    { id: 'n2', userId: 'u_luna', text: 'Abel Girma offered ETB 1,100 on “Mount 3 shelves and a TV in living room”.', link: '/task/task_shelves', createdAt: now - 2 * HOUR, read: false, kind: 'offer' },
+    { id: 'n1', userId: 'u_luna', text: '{name} marked “{title}” as complete. Please review within 48 hours.', params: { name: 'Hanna Bekele', title: 'Fix slow laptop & install Office' }, link: '/task/task_laptop', createdAt: now - 6 * HOUR, read: false, kind: 'task' },
+    { id: 'n2', userId: 'u_luna', text: '{name} offered {amount} on “{title}”.', params: { name: 'Abel Girma', amount: 'ETB 1,100', title: 'Mount 3 shelves and a TV in living room' }, link: '/task/task_shelves', createdAt: now - 2 * HOUR, read: false, kind: 'offer' },
   ];
 
   const transactions: Transaction[] = [
-    { id: 'tx1', userId: 'u_luna', taskId: 'task_shelves', type: 'escrow_hold', amount: -1200, label: 'Escrow funded via telebirr: Mount 3 shelves and a TV', createdAt: now - 3 * HOUR },
-    { id: 'tx2', userId: 'u_luna', taskId: 'task_clean', type: 'escrow_hold', amount: -900, label: 'Escrow funded via telebirr: Deep clean 2-bedroom apartment', createdAt: now - 2 * D },
-    { id: 'tx3', userId: 'u_abel', taskId: 'task_delivery', type: 'payout', amount: 350, label: 'Payout: Pick up documents from Merkato', createdAt: now - 8 * D },
-    { id: 'tx4', userId: 'u_abel', taskId: 'task_delivery', type: 'fee', amount: -17.5, label: 'Egeza service fee (5%)', createdAt: now - 8 * D },
+    { id: 'tx1', userId: 'u_luna', taskId: 'task_shelves', type: 'escrow_hold', amount: -1200, label: 'Escrow funded via {method}: {title}', params: { method: 'telebirr', title: 'Mount 3 shelves and a TV' }, createdAt: now - 3 * HOUR },
+    { id: 'tx2', userId: 'u_luna', taskId: 'task_clean', type: 'escrow_hold', amount: -900, label: 'Escrow funded via {method}: {title}', params: { method: 'telebirr', title: 'Deep clean 2-bedroom apartment' }, createdAt: now - 2 * D },
+    { id: 'tx3', userId: 'u_abel', taskId: 'task_delivery', type: 'payout', amount: 350, label: 'Payout: {title}', params: { title: 'Pick up documents from Merkato' }, createdAt: now - 8 * D },
+    { id: 'tx4', userId: 'u_abel', taskId: 'task_delivery', type: 'fee', amount: -17.5, label: 'Egeza service fee ({pct}%)', params: { pct: 5 }, createdAt: now - 8 * D },
   ];
 
   const disputes: Dispute[] = [];

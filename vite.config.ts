@@ -8,10 +8,31 @@ const single = process.env.SINGLE === '1';
 // NATIVE=1 builds for the Android (Capacitor) app: no service worker needed.
 const native = process.env.NATIVE === '1';
 
+// Content-Security-Policy for the hosted web app (GitHub Pages can't send headers, so it goes in a meta tag).
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+const cspPlugin = {
+  name: 'egeza-csp',
+  transformIndexHtml: (html: string) =>
+    html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />\n    <meta name="referrer" content="no-referrer" />`),
+};
+
 export default defineConfig({
   base: './',
   plugins: [
     react(),
+    ...(!single && !native ? [cspPlugin] : []),
     ...(single ? [viteSingleFile()] : []),
     ...(!single && !native ? [VitePWA({
       registerType: 'autoUpdate',

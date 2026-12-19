@@ -17,7 +17,7 @@
   --shadow: 0 1px 2px rgba(27, 42, 51, .04), 0 6px 20px rgba(27, 42, 51, .06);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  font-family: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Nunito Variable', 'Noto Sans Ethiopic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -175,3 +175,85 @@ textarea.input { min-height: 110px; resize: vertical; }
 .split-bar > div:last-child { background: var(--accent); }
 
 .fade-in { animation: fade .25s; }
+.lang-seg { grid-auto-columns: auto; display: flex; align-self: stretch; }
+.lang-seg button { flex: 1; padding: 0 8px; }
+:lang(am) h1, :lang(am) h2 { letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ───────────── Responsive layout ───────────── */
+.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.rail-logo { display: none; }
+img { max-width: 100%; }
+.page > * { min-width: 0; }
+.row { min-width: 0; }
+.sticky-actions { flex-wrap: wrap; }
+.sticky-actions .btn { min-width: 0; }
+
+/* Small phones (iPhone SE, small Android) */
+@media (max-width: 374px) {
+  .page { padding-left: 14px; padding-right: 14px; gap: 14px; }
+  .chips { padding: 2px 14px 4px; margin: 0 -14px; }
+  h1 { font-size: 22px; }
+  .hero h1 { font-size: 25px !important; }
+  .btn { height: 46px; padding: 0 14px; font-size: 14.5px; }
+  .wallet-hero .amt { font-size: 28px; }
+  .stat { padding: 10px 8px; }
+  .stat .v { font-size: 15px; }
+  .tab { font-size: 10.5px; }
+  .tab .post { width: 46px; height: 46px; }
+  .task-card .price { font-size: 16px; }
+  .cat-emoji { width: 38px; height: 38px; font-size: 19px; }
+  .seg button { font-size: 12.5px; }
+  .sheet { padding-left: 14px; padding-right: 14px; }
+}
+
+/* Large phones landscape & small tablets */
+@media (min-width: 600px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Tablets and up: wider canvas, centred dialogs, in-flow action bars */
+@media (min-width: 768px) {
+  #root { max-width: 900px; }
+  .tabbar, .sticky-actions, .composer { max-width: 900px; }
+  .page { padding-left: 32px; padding-right: 32px; padding-top: calc(28px + var(--safe-top)); }
+  .page.no-tabs { padding-bottom: 40px; }
+  .page.no-tabs:not(.welcome) { max-width: 760px; width: 100%; margin: 0 auto; }
+  .chips { padding: 2px 32px 4px; margin: 0 -32px; }
+  .sticky-actions, .composer { position: sticky; bottom: 0; left: auto; transform: none; width: auto; margin: 0 -32px -40px; padding-left: 32px; padding-right: 32px; }
+  .composer { margin-bottom: -40px; }
+  .sheet-backdrop { align-items: center; padding: 24px; }
+  .sheet { border-radius: 26px; max-width: 540px; max-height: 88dvh; }
+  .sheet .grab { display: none; }
+  .welcome { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px; align-items: start; max-width: 900px; margin: 0 auto; }
+  .welcome .welcome-right { position: sticky; top: 28px; }
+  .toast { top: calc(20px + var(--safe-top)); }
+}
+
+/* Desktop: side navigation rail + multi-column task grid */
+@media (min-width: 1024px) {
+  #root { max-width: 1280px; display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; }
+  #root > .page { grid-column: 2; grid-row: 1; }
+  .tabbar, .tabbar.hide-mobile { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; left: auto; transform: none; height: 100dvh; width: auto; max-width: none;
+    grid-column: 1; grid-row: 1; border-top: 0; border-right: 1px solid var(--line); padding: 24px 14px; background: #fff; }
+  .rail-logo { display: block; padding: 0 10px 18px; }
+  .tab { flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 15px; padding: 12px 14px; border-radius: 14px; order: 1; }
+  .tab:hover { background: var(--primary-soft); }
+  .tab.on { background: var(--primary-soft); }
+  .tab .post { margin: 0; width: 40px; height: 40px; border-radius: 13px; border-width: 0; box-shadow: none; }
+  .tabbar > a[href$="/post"] { order: 0; margin-bottom: 10px; background: var(--accent); color: #3a2c00; font-weight: 800; }
+  .tabbar > a[href$="/post"] .post { background: transparent; width: auto; height: auto; }
+  .dot { position: static; margin-left: auto; }
+  .page { padding-bottom: 48px; }
+  .page.wide { max-width: none; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .welcome { grid-column: 1 / -1 !important; max-width: 1100px; padding-top: 48px; }
+  .sticky-actions, .composer { margin-bottom: -48px; }
+}
+@media (min-width: 1024px) and (hover: hover) {
+  .task-card { transition: transform .15s, box-shadow .15s; }
+  .task-card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(27,42,51,.05), 0 12px 28px rgba(27,42,51,.1); }
+}
+@media (max-width: 1023px) {
+  .tabbar.hide-mobile { display: none; }
+}

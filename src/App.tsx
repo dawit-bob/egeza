@@ -12,15 +12,17 @@ import { Chat, Inbox } from './pages/Chat';
 import DisputePage from './pages/Dispute';
 import { Account, Notifications, SupportDesk, UserProfile, Wallet } from './pages/Account';
 import { isIOS, isNativeApp, isStandalone } from './pwa';
+import { useLang, useT } from './i18n';
 
 function IOSInstallHint() {
+  const t = useT();
   const [show, setShow] = useState(() => isIOS() && !isStandalone() && !isNativeApp() && !localStorage.getItem('egeza-ios-hint'));
   if (!show) return null;
   return (
     <div className="card row small fade-in" style={{ position: 'fixed', left: 12, right: 12, bottom: 96, zIndex: 30, maxWidth: 496, margin: '0 auto' }}>
       <Share size={22} color="var(--primary-dark)" />
-      <span className="grow">Install Egeza on your iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b>.</span>
-      <button onClick={() => { localStorage.setItem('egeza-ios-hint', '1'); setShow(false); }} aria-label="Dismiss"><X size={18} /></button>
+      <span className="grow">{t('Install Egeza on your iPhone: tap Share, then Add to Home Screen.')}</span>
+      <button onClick={() => { localStorage.setItem('egeza-ios-hint', '1'); setShow(false); }} aria-label={t('Dismiss')}><X size={18} /></button>
     </div>
   );
 }
@@ -29,6 +31,8 @@ function Shell() {
   const meId = useStore((s) => s.meId);
   const tick = useStore((s) => s.tick);
   const { pathname } = useLocation();
+  const lang = useLang((s) => s.lang);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { tick(); const i = setInterval(tick, 15000); return () => clearInterval(i); }, [tick]);
   if (!meId) return <><Welcome /><Toaster /></>;
   const showTabs = ['/', '/my', '/inbox', '/me'].includes(pathname);
@@ -50,7 +54,7 @@ function Shell() {
         <Route path="/support" element={<SupportDesk />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {showTabs && <TabBar />}
+      <TabBar hideOnMobile={!showTabs} />
       {showTabs && <IOSInstallHint />}
       <Toaster />
     </>

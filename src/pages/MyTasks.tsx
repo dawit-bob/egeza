@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { useMe, useStore } from '../store';
 import { Empty, TaskCard } from '../components/ui';
 import { money } from '../lib';
+import { useT } from '../i18n';
 
 export default function MyTasks() {
   const me = useMe()!;
   const tasks = useStore((s) => s.tasks);
   const offers = useStore((s) => s.offers);
   const txs = useStore((s) => s.transactions);
+  const t = useT();
   const [tab, setTab] = useState<'posted' | 'doing' | 'offers'>('posted');
 
   const posted = tasks.filter((t) => t.posterId === me.id);
@@ -19,29 +21,30 @@ export default function MyTasks() {
   const earned = txs.filter((t) => t.userId === me.id && (t.type === 'payout' || t.type === 'fee')).reduce((a, t) => a + t.amount, 0);
 
   return (
-    <div className="page">
-      <h1>My tasks</h1>
+    <div className="page wide">
+      <h1>{t('My tasks')}</h1>
       <div className="row">
-        <div className="stat"><div className="tiny muted bold">In escrow</div><div className="v">{money(held)}</div></div>
-        <div className="stat"><div className="tiny muted bold">Earned</div><div className="v">{money(earned)}</div></div>
-        <div className="stat"><div className="tiny muted bold">Active</div><div className="v">{[...posted, ...doing].filter((t) => ['open', 'in_progress', 'pending_review', 'disputed'].includes(t.status)).length}</div></div>
+        <div className="stat"><div className="tiny muted bold">{t('In escrow')}</div><div className="v">{money(held)}</div></div>
+        <div className="stat"><div className="tiny muted bold">{t('Earned')}</div><div className="v">{money(earned)}</div></div>
+        <div className="stat"><div className="tiny muted bold">{t('Active')}</div><div className="v">{[...posted, ...doing].filter((x) => ['open', 'in_progress', 'pending_review', 'disputed'].includes(x.status)).length}</div></div>
       </div>
       <div className="seg">
-        <button className={tab === 'posted' ? 'on' : ''} onClick={() => setTab('posted')}>Posted ({posted.length})</button>
-        <button className={tab === 'doing' ? 'on' : ''} onClick={() => setTab('doing')}>Doing ({doing.length})</button>
-        <button className={tab === 'offers' ? 'on' : ''} onClick={() => setTab('offers')}>Offers ({myOffers.length})</button>
+        <button className={tab === 'posted' ? 'on' : ''} onClick={() => setTab('posted')}>{t('Posted ({n})', { n: posted.length })}</button>
+        <button className={tab === 'doing' ? 'on' : ''} onClick={() => setTab('doing')}>{t('Doing ({n})', { n: doing.length })}</button>
+        <button className={tab === 'offers' ? 'on' : ''} onClick={() => setTab('offers')}>{t('Offers ({n})', { n: myOffers.length })}</button>
       </div>
-      {tab === 'posted' && (posted.length ? active(posted).map((t) => <TaskCard key={t.id} task={t} />) : <Empty emoji="📝" title="No tasks posted yet" text="Post your first task and get offers in minutes." action={<Link to="/post" className="btn primary sm">Post a task</Link>} />)}
-      {tab === 'doing' && (doing.length ? active(doing).map((t) => <TaskCard key={t.id} task={t} />) : <Empty emoji="🧰" title="No assigned tasks yet" text="Browse open tasks and make offers to start earning." action={<Link to="/" className="btn primary sm">Find tasks</Link>} />)}
-      {tab === 'offers' && (myOffers.length ? myOffers.map((o) => {
-        const t = tasks.find((x) => x.id === o.taskId)!;
+      {tab === 'posted' && (posted.length ? <div className="grid">{active(posted).map((x) => <TaskCard key={x.id} task={x} />)}</div> : <Empty emoji="📝" title={t('No tasks posted yet')} text={t('Post your first task and get offers in minutes.')} action={<Link to="/post" className="btn primary sm">{t('Post a task')}</Link>} />)}
+      {tab === 'doing' && (doing.length ? <div className="grid">{active(doing).map((x) => <TaskCard key={x.id} task={x} />)}</div> : <Empty emoji="🧰" title={t('No assigned tasks yet')} text={t('Browse open tasks and make offers to start earning.')} action={<Link to="/" className="btn primary sm">{t('Find tasks')}</Link>} />)}
+      {tab === 'offers' && (myOffers.length ? <div className="grid">{myOffers.map((o) => {
+        const task = tasks.find((x) => x.id === o.taskId);
+        if (!task) return null;
         return (
           <div key={o.id} className="col" style={{ gap: 6 }}>
-            <span className="small muted">You offered <b style={{ color: 'var(--ink)' }}>{money(o.amount)}</b></span>
-            <TaskCard task={t} />
+            <span className="small muted">{t('You offered {amount}', { amount: money(o.amount) })}</span>
+            <TaskCard task={task} />
           </div>
         );
-      }) : <Empty emoji="🤝" title="No pending offers" />)}
+      })}</div> : <Empty emoji="🤝" title={t('No pending offers')} />)}
     </div>
   );
 }
