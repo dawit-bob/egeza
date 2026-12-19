@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Home, ClipboardList, Plus, MessageCircle, User as UserIcon, Star, MapPin, Clock, ShieldCheck, Wifi } from 'lucide-react';
 import type { Task, User } from '../types';
 import { useStore, ratingOf, useNow } from '../store';
-import { ago, cat, money, dateLabel } from '../lib';
+import { ago, cat, amt, dateLabel } from '../lib';
 import { LANGS, useLang, useT } from '../i18n';
 import { LOGO_DOTS, LOGO_PATHS, LOGO_RATIO, LOGO_VIEWBOX } from '../logo';
 import { Globe } from 'lucide-react';
@@ -81,7 +81,7 @@ export function TaskCard({ task }: { task: Task }) {
             <span className="row" style={{ gap: 4 }}><Clock size={13} />{dateLabel(task.dueDate, t.lang)}</span>
           </div>
         </div>
-        <div className="price">{money(task.budget)}</div>
+        <div className="price">{amt(task.budget, task.currency, t)}</div>
       </div>
       <div className="row between">
         <div className="row" style={{ gap: 8 }}>
@@ -197,5 +197,59 @@ export function LangSwitcher({ compact = false }: { compact?: boolean }) {
         <button key={l.id} className={lang === l.id ? 'on' : ''} onClick={() => setLang(l.id)} lang={l.id}>{compact ? l.short : l.label}</button>
       ))}
     </div>
+  );
+}
+
+// ── v2 shared pieces
+import { standing } from '../store';
+import { safeUrl } from '../lib';
+import type { Ad } from '../types';
+
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`} onClick={() => onChange(!on)} />;
+}
+
+/** Sponsored banner. Only https links or in-app routes are ever rendered. */
+export function AdBanner({ placement, index = 0 }: { placement: 'feed' | 'task'; index?: number }) {
+  const ads = useStore((s) => s.ads);
+  const adEvent = useStore((s) => s.adEvent);
+  const t = useT();
+  const list = ads.filter((a) => a.active && (a.placement === placement || a.placement === 'both'));
+  const ad: Ad | undefined = list.length ? list[index % list.length] : undefined;
+  useEffect(() => { if (ad) adEvent(ad.id, 'impression'); }, [ad?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ad) return null;
+  const url = safeUrl(ad.url);
+  const ext = url.startsWith('https://');
+  const body = (
+    <>
+      <div className="cat-emoji" style={{ background: '#fff' }}>📣</div>
+      <div className="grow col" style={{ gap: 2 }}><b className="ellipsis" style={{ paddingRight: 64 }}>{ad.title}</b><span className="small muted">{ad.text}</span></div>
+      {ad.cta && <span className="btn sm accent" style={{ flexShrink: 0 }}>{ad.cta}</span>}
+      <span className="sp">{t('Sponsored')}</span>
+    </>
+  );
+  return url
+    ? <a className="ad" style={{ background: ad.color }} href={url} {...(ext ? { target: '_blank', rel: 'noopener noreferrer sponsored' } : {})} onClick={() => adEvent(ad.id, 'click')}>{body}</a>
+    : <div className="ad" style={{ background: ad.color }}>{body}</div>;
+}
+
+/** Shows a warning / suspension / ban notice with a link to appeal. */
+export function StandingBanner() {
+  const meId = useStore((s) => s.meId);
+  const sanctions = useStore((s) => s.sanctions);
+  const now = useNow();
+  const t = useT();
+  if (!meId) return null;
+  const st = standing(sanctions, meId, now);
+  if (st.level === 'ok' || !st.sanction) return null;
+  const sc = st.sanction;
+  const text = st.level === 'warning' ? t('Warning on your account: {reason}', { reason: t(sc.reason) })
+    : st.level === 'suspended' ? t('Your account is suspended until {date}: {reason}', { date: dateLabel(sc.until!, t.lang), reason: t(sc.reason) })
+    : t('Your account is permanently banned: {reason}', { reason: t(sc.reason) });
+  return (
+    <Link to="/safety" className={st.level === 'warning' ? 'banner-warn' : 'banner-bad'}>
+      <ShieldCheck size={20} />
+      <div className="col grow" style={{ gap: 2 }}><b className="small">{text}</b><span className="tiny muted">{sc.appeal ? t('Appeal: {status}', { status: t(sc.appeal.status) }) : t('Tap to read more or appeal')}</span></div>
+    </Link>
   );
 }

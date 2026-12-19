@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMe, useStore } from '../store';
 import { Empty, TaskCard } from '../components/ui';
-import { money } from '../lib';
+import { amt, money } from '../lib';
 import { useT } from '../i18n';
 
 export default function MyTasks() {
@@ -17,7 +17,7 @@ export default function MyTasks() {
   const doing = tasks.filter((t) => t.doerId === me.id);
   const myOffers = offers.filter((o) => o.doerId === me.id && o.status === 'pending');
   const active = (l: typeof tasks) => [...l].sort((a, b) => rank(a.status) - rank(b.status) || b.createdAt - a.createdAt);
-  const held = posted.filter((t) => t.escrow === 'held' || t.escrow === 'locked').reduce((a, t) => a + t.budget, 0);
+  const held = posted.filter((t) => (t.currency ?? 'ETB') === 'ETB').filter((t) => t.escrow === 'held' || t.escrow === 'locked').reduce((a, t) => a + t.budget, 0);
   const earned = txs.filter((t) => t.userId === me.id && (t.type === 'payout' || t.type === 'fee')).reduce((a, t) => a + t.amount, 0);
 
   return (
@@ -40,7 +40,7 @@ export default function MyTasks() {
         if (!task) return null;
         return (
           <div key={o.id} className="col" style={{ gap: 6 }}>
-            <span className="small muted">{t('You offered {amount}', { amount: money(o.amount) })}</span>
+            <span className="small muted">{t('You offered {amount}', { amount: amt(o.amount, task.currency, t) })}</span>
             <TaskCard task={task} />
           </div>
         );

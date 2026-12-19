@@ -6,20 +6,33 @@ Egeza connects people who post local tasks with trusted doers. Every payment is 
 and released only when the work is approved (or automatically after 48 hours). Disputes follow the
 3-tier process from the brief: automated evidence check, in-app mediation, then Egeza Support.
 
-## What's in this version (v1.1, working prototype)
-- **Three languages:** English, Amharic (አማርኛ) and Afaan Oromoo, switchable on the welcome screen and in Account. Notifications, chat events and wallet history are translated too.
-- **Responsive on every screen:** small phones (320px), large phones, tablets (centred dialogs) and desktop (side navigation + multi-column task grid).
-- Post a task in 3 steps (what, where/when, budget) and fund escrow (telebirr, CBE Birr, Chapa, wallet)
-- Browse and search open tasks with categories, Near me / Remote and sorting
-- Offers with custom prices (escrow tops up or refunds automatically on accept)
-- Task chat with photo sharing
-- Mark complete with photo proof, notes and GPS check-in; 48h auto-approval timer
-- Disputes: Tier 1 automated checks (evidence, timestamp, geolocation) with auto-settlement,
-  Tier 2 mediation (guided checklist + settlement split buttons), Tier 3 Support decision.
-  Escrow is locked throughout. Auto-escalation after 12h / 24h.
-- Wallet: balance, escrow, payouts with 5% service fee, top up and withdraw
-- Reviews and ratings, verified badges, public profiles, notifications
-- Demo controls: switch between sample users, fast-forward the clock, reset data
+## What's new in v2.0
+- **Fayda ID verification at sign-up** (simulated): 12-digit FAN + one-time code. One Fayda ID per account; only the last 4 digits and a one-way fingerprint are stored. Members can't use the app until verified.
+- **Ratings after every task:** both people are prompted to rate each other when a task finishes.
+- **Fair enforcement ladder:** warning → 7-day suspension → permanent ban, each with an in-app appeal that an admin reviews.
+- **Report and block** on profiles and task pages. Blocked people can't see each other's tasks, offers, trips or messages.
+- **Share a live task** with a trusted contact (SMS or link). The live page shows status, who you're with, the area and check-in time, plus an emergency call button (991). It ends with the task or after 24 hours.
+- **Egeza points** (separate from money): +20 for completing a paid task, +5 when your task is completed, +10/+5 for 5★/4★ ratings. Anti-cheat limits: no points under ETB 100, max 60 points a day, max 2 rewarded tasks with the same person per 30 days, both people must be Fayda-verified, disputed or cancelled tasks earn nothing. Redeem for partner coupons or donate to registered charities. Tasks can also be paid in points.
+- **Frequent places and trips (opt-in):** save places you go often, post "I'm heading to the supermarket, does anyone need something?", accept requests (paid through escrow), and see delivery tasks along your route.
+- **Location privacy controls:** location sharing and saved places are both off by default; turning places off deletes them; only area names are ever shown.
+- **Ads and banners** in the Explore feed and on task pages (labelled Sponsored; only https or in-app links allowed).
+- **Admin panel:** reports, appeals, members and sanctions, partners, coupons, charities, ads (with views/clicks) and overview stats.
+- **Cancellation rules:**
+  - Poster cancels before accepting a doer → full refund.
+  - Poster cancels after accepting, before work starts → the doer can agree to a full refund, otherwise a cancellation fee (10%, ETB 50–300) goes to the doer. No reply in 12 hours → fee applies.
+  - Doer cancels, or doesn't check in within 30 minutes of the agreed time (poster reports a no-show) → the poster's full payment stays safe in escrow, the task reopens (other offers come back), and the doer gets a rating penalty. Two in 30 days → automatic warning.
+  - Once the doer has checked in and started, cancelling goes through the dispute process.
+  - Points tasks follow the same rules with points.
+- **Commission only on completed paid tasks** (5%, from the doer's payout), shown clearly on the last step before the poster pays.
+- Payments: Chapa, CBE Birr and telebirr only. The original Egeza logo is used across the app, icons and splash screen.
+
+## Core features (from v1)
+- **Three languages:** English, Amharic (አማርኛ) and Afaan Oromoo, everywhere including notifications and history.
+- **Responsive on every screen:** small phones (320px), large phones, tablets and desktop (side navigation + multi-column grid).
+- Post a task in 3 steps and fund escrow; browse/search; offers; chat with photos; completion with photo proof and optional GPS check-in; 48h auto-approval.
+- Disputes: Tier 1 automated checks, Tier 2 mediation, Tier 3 Support decision; escrow locked throughout; auto-escalation after 12h / 24h.
+- Wallet with payouts and withdrawals; public profiles; notifications.
+- Demo controls: switch between sample users (including **Selam · Egeza Admin**), fast-forward the clock, reset data.
 
 Data is stored on the device (localStorage) and payments are simulated. To go live, connect a backend
 (see "Next steps").
@@ -44,12 +57,14 @@ cd android && ./gradlew assembleRelease   # signed APK (needs android/keystore.p
    (Stripe Connect if you launch outside Ethiopia)
 3. Push notifications: Firebase Cloud Messaging; SMS alerts for escrow events
 4. Evidence storage: S3 / Cloud Storage with write-once buckets; WebSocket chat for mediation
-5. Admin web dashboard for the Support team; KYC / ID verification
+5. Real Fayda (NIDP) integration for ID verification, through an approved relying-party agreement
+6. Move the admin panel behind staff accounts on the server; partner self-service for coupons and ads
 
-## Security notes (v1.1)
+## Security notes (v2.0)
 - Every action re-checks who is acting and the task state (only the poster can accept offers, approve or cancel; only the assigned doer can submit completion; only parties can dispute or chat; only the other party can accept a settlement; only Support can issue Tier 3 decisions). Escrow can never be paid out twice.
 - Amounts are validated (positive, max ETB 1,000,000, rounded to cents); text inputs have length limits; only image data is accepted as photo proof.
 - Private chats, disputes and the Support desk are hidden from people who are not part of them.
+- v2: suspended/banned or unverified members can't post, offer, chat or redeem; blocked pairs can't interact; only admins can manage reports, sanctions, partners, coupons, charities and ads; ad links are limited to https or in-app routes; points can't be earned twice for a task and are capped per day and per pair; GPS is only stored when the member opted in.
 - The website ships a strict Content-Security-Policy and no-referrer policy; external links open with `noopener`.
 - Android: backups disabled (`allowBackup=false`), release build is signed and minified, WebView debugging is off in release.
 - `npm audit`: 0 vulnerabilities in shipped dependencies (4 moderate in build-only tooling).
@@ -58,6 +73,6 @@ cd android && ./gradlew assembleRelease   # signed APK (needs android/keystore.p
   Client-side checks alone can be bypassed by a determined user.
 
 ## Tests
-- `scripts/guards.test.ts`: 31 security and business-rule tests (unauthorised actions, double payouts, bad amounts, timers).
-- `scripts/e2e.cjs`: full browser flow (post → offer → accept → complete → dispute → settle → payout) in all three languages
+- `scripts/guards.test.ts`: 108 security and business-rule tests (unauthorised actions, double payouts, bad amounts, timers, Fayda, blocking, sanctions and appeals, points anti-cheat, cancellations, trips, admin-only actions, privacy).
+- `scripts/e2e.cjs`: full browser flow (post → offer → accept → live share → cancel with fee → check in → complete → dispute → settle → rewards → safety → trips → report → admin action → appeal → new member Fayda sign-up) in all three languages
   at 320px, 360px, 390px, 768px and 1280px widths, with checks for errors, untranslated text and horizontal overflow.

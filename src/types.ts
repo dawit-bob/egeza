@@ -1,6 +1,7 @@
 export type Params = Record<string, string | number>;
 
-export type Role = 'member' | 'support';
+export type Role = 'member' | 'support' | 'admin';
+export type Currency = 'ETB' | 'PTS';
 
 export interface User {
   id: string;
@@ -13,7 +14,15 @@ export interface User {
   verified: { phone: boolean; id: boolean };
   joinedAt: number;
   wallet: number; // available balance (ETB)
+  points: number; // Egeza points, separate from money
+  fayda?: { last4: string; hash: string; verifiedAt: number } | null; // simulated Fayda (national ID) verification
+  blocked: string[]; // user ids this user has blocked
+  places: Place[]; // opt-in frequent places
+  privacy: { savePlaces: boolean; shareLocation: boolean };
+  trustedContact?: { name: string; phone: string } | null;
 }
+
+export interface Place { id: string; label: string; area: string; emoji: string }
 
 export type TaskStatus =
   | 'open' // posted, escrow funded, taking offers
@@ -55,8 +64,14 @@ export interface Task {
   budget: number; // amount currently in escrow
   status: TaskStatus;
   escrow: EscrowStatus;
-  paymentMethod: string;
+  paymentMethod: string; // chapa | cbebirr | telebirr | points
+  currency?: Currency; // default ETB
   requiresPhoto: boolean;
+  startedAt?: number; // doer checked in and started work
+  startGeo?: { lat: number; lng: number; accuracy: number } | null;
+  cancelRequest?: { by: string; at: number; fee: number } | null; // poster cancelled after accepting a doer
+  tripId?: string; // request made on someone's "heading out" trip
+  pointsAwarded?: boolean;
   createdAt: number;
   acceptedAt?: number;
   proof?: Proof;
@@ -109,7 +124,7 @@ export interface Notification {
   link: string;
   createdAt: number;
   read: boolean;
-  kind: 'escrow' | 'task' | 'offer' | 'dispute' | 'message' | 'review';
+  kind: 'escrow' | 'task' | 'offer' | 'dispute' | 'message' | 'review' | 'safety' | 'points';
 }
 
 export interface Transaction {
@@ -131,4 +146,34 @@ export interface Review {
   stars: number;
   text: string;
   createdAt: number;
+  kind?: 'penalty';
+  params?: Params;
 }
+
+export interface Report {
+  id: string; reporterId: string; targetId: string; taskId?: string;
+  reason: string; details: string; createdAt: number;
+  status: 'open' | 'actioned' | 'dismissed'; resolvedAt?: number;
+}
+
+export type SanctionLevel = 'warning' | 'suspension' | 'ban';
+export interface Sanction {
+  id: string; userId: string; level: SanctionLevel; reason: string; params?: Params;
+  createdAt: number; until?: number; by: string; active: boolean;
+  appeal?: { text: string; at: number; status: 'pending' | 'upheld' | 'overturned'; note?: string } | null;
+}
+
+export interface PointsEntry { id: string; userId: string; amount: number; label: string; params?: Params; taskId?: string; createdAt: number }
+export interface Partner { id: string; name: string; kind: string; area: string; active: boolean }
+export interface Coupon { id: string; partnerId: string; title: string; cost: number; stock: number; validDays: number; active: boolean }
+export interface Redemption { id: string; userId: string; couponId: string; code: string; createdAt: number; expiresAt: number }
+export interface Charity { id: string; name: string; regNo: string; about: string; active: boolean }
+export interface Ad {
+  id: string; title: string; text: string; cta: string; url: string;
+  placement: 'feed' | 'task' | 'both'; color: string; active: boolean; impressions: number; clicks: number;
+}
+export interface Trip {
+  id: string; userId: string; destination: string; area: string; leavingAt: number; note: string;
+  createdAt: number; status: 'open' | 'closed';
+}
+export interface LiveShare { id: string; taskId: string; userId: string; contactName: string; contactPhone: string; createdAt: number; expiresAt: number; active: boolean }

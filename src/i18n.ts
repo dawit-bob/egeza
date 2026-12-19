@@ -26,7 +26,9 @@ export const useLang = create<{ lang: Lang; setLang: (l: Lang) => void }>()(
 export function tr(lang: Lang, en: string, params?: Params) {
   const row = lang === 'en' ? undefined : DICT[en];
   const s = row ? (lang === 'am' ? row[0] : row[1]) || en : en;
-  return params ? s.replace(/\{(\w+)\}/g, (_, k) => (k in params ? String(params[k]) : `{${k}}`)) : s;
+  // Params that are themselves known English templates (e.g. a report reason) are translated too.
+  const p = (v: string | number) => (typeof v === 'string' && lang !== 'en' && DICT[v] ? (lang === 'am' ? DICT[v][0] : DICT[v][1]) : String(v));
+  return params ? s.replace(/\{(\w+)\}/g, (_, k) => (k in params ? p(params[k]) : `{${k}}`)) : s;
 }
 
 export type T = ((en: string, params?: Params) => string) & { lang: Lang };

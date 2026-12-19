@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ShieldCheck, Sparkles, Wallet, ChevronRight } from 'lucide-react';
+import { ShieldCheck, Sparkles, Wallet, ChevronRight, BadgeCheck, Gift } from 'lucide-react';
 import { useStore } from '../store';
 import { Avatar, LangSwitcher, Logo, Sheet, UserRating } from '../components/ui';
 import { useT } from '../i18n';
@@ -22,6 +22,7 @@ export default function Welcome() {
     u_hanna: 'Does tasks · tutor & tech help',
     u_yonas: 'Posts tasks · café owner',
     u_support: 'Egeza Support · resolves Tier 3 disputes',
+    u_admin: 'Egeza Admin · safety, partners, rewards and ads',
   };
 
   return (
@@ -39,6 +40,8 @@ export default function Welcome() {
           { i: <Sparkles size={20} />, t: 'Post any task in 60 seconds', d: 'Cleaning, errands, repairs, tutoring and more.' },
           { i: <ShieldCheck size={20} />, t: 'Escrow-protected payments', d: 'Money is held safely and released only when you approve.' },
           { i: <Wallet size={20} />, t: 'Pay with Chapa, CBE Birr or telebirr', d: 'Doers withdraw earnings straight to mobile money.' },
+          { i: <BadgeCheck size={20} />, t: 'Everyone is Fayda-verified', d: 'Ratings after every task, report and block, and a live link for someone you trust.' },
+          { i: <Gift size={20} />, t: 'Earn points, redeem rewards', d: 'Swap points for partner coupons or donate them to registered charities.' },
         ].map((x) => (
           <div key={x.t} className="row card flat" style={{ padding: 14 }}>
             <div className="cat-emoji" style={{ color: 'var(--primary-dark)' }}>{x.i}</div>
@@ -81,7 +84,7 @@ export default function Welcome() {
           </div>
         </div>
         <button className="btn primary block" disabled={name.trim().length < 2} onClick={() => register(name.trim(), area.trim(), skills)}>{t('Continue')}</button>
-        <p className="tiny muted center">{t('Phone verification by SMS is added when the backend is connected.')}</p>
+        <p className="tiny muted center">{t('Next, you’ll verify with your Fayda ID.')}</p>
       </Sheet>
     </div>
   );

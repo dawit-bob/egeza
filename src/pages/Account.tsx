@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard } from 'lucide-react';
+import { SafetyActions } from './Safety';
 import { ratingOf, useMe, useNow, useStore } from '../store';
-import { Avatar, BackBar, Empty, LangSwitcher, Sheet, Stars, UserRating, toast } from '../components/ui';
+import { Avatar, BackBar, Empty, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, toast } from '../components/ui';
 import { useT } from '../i18n';
-import { PAYMENT_METHODS, ago, money, monthYear } from '../lib';
+import { PAYMENT_METHODS, ago, amt, money, monthYear } from '../lib';
 import { useInstallPrompt } from '../pwa';
 
 function Item({ to, icon, label, right, onClick }: { to?: string; icon: React.ReactNode; label: string; right?: React.ReactNode; onClick?: () => void }) {
@@ -27,8 +28,10 @@ export function Account() {
   const tier3 = s.disputes.filter((d) => d.tier === 3 && !d.resolved).length;
 
 
+  const openReports = s.reports.filter((r) => r.status === 'open').length + s.sanctions.filter((x) => x.appeal?.status === 'pending').length;
   return (
     <div className="page">
+      <StandingBanner />
       <div className="card col" style={{ alignItems: 'center', gap: 8, padding: 22 }}>
         <Avatar user={me} size={76} />
         <h2>{me.name}</h2>
@@ -36,7 +39,7 @@ export function Account() {
         <UserRating userId={me.id} />
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
           {me.verified.phone && <span className="badge b-open"><ShieldCheck size={12} /> {t('Phone verified')}</span>}
-          {me.verified.id ? <span className="badge b-open"><ShieldCheck size={12} /> {t('ID verified')}</span> : <span className="badge b-muted">{t('ID not verified')}</span>}
+          {me.verified.id ? <span className="badge b-open"><ShieldCheck size={12} /> {t('Fayda verified')}</span> : <span className="badge b-muted">{t('ID not verified')}</span>}
         </div>
         <div className="row" style={{ width: '100%', marginTop: 8 }}>
           <div className="stat center"><div className="v">{posted}</div><div className="tiny muted bold">{t('Posted')}</div></div>
@@ -47,6 +50,10 @@ export function Account() {
 
       <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
         <Item to="/wallet" icon={<WalletIcon size={19} />} label={t('Wallet & payouts')} right={<span className="small muted">{money(me.wallet)}</span>} />
+        {me.role === 'member' && <Item to="/rewards" icon={<Gift size={19} />} label={t('Egeza points')} right={<span className="badge b-review">{t('{n} pts', { n: me.points })}</span>} />}
+        {me.role === 'member' && <Item to="/trips" icon={<Car size={19} />} label={t('Heading out')} />}
+        <Item to="/safety" icon={<Shield size={19} />} label={t('Safety & privacy')} />
+        {me.role === 'admin' && <Item to="/admin" icon={<LayoutDashboard size={19} />} label={t('Admin panel')} right={openReports ? <span className="badge b-dispute">{openReports}</span> : null} />}
         <Item to="/notifications" icon={<Bell size={19} />} label={t('Notifications')} right={unread ? <span className="badge b-dispute">{unread}</span> : null} />
         <Item to={`/user/${me.id}`} icon={<Users size={19} />} label={t('My public profile')} />
         <Item icon={<Pencil size={19} />} label={t('Edit profile')} onClick={() => setEditOpen(true)} />
@@ -67,13 +74,13 @@ export function Account() {
       <p className="tiny muted center">{t('Fast-forward lets you see the 48h auto-approval and the 12h/24h dispute escalation timers in action.')}</p>
 
       <button className="btn outline block" onClick={() => { s.logout(); nav('/'); }}><LogOut size={18} /> {t('Log out')}</button>
-      <p className="tiny muted center">Egeza v1.1 · {t('Get help.')} {t('Give help.')}</p>
+      <p className="tiny muted center">Egeza v2.0 · {t('Get help.')} {t('Give help.')}</p>
 
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)}>
         <h2>{t('Switch account')}</h2>
         {s.users.map((u) => (
           <button key={u.id} className={`option ${u.id === me.id ? 'on' : ''}`} onClick={() => { s.login(u.id); setSwitchOpen(false); nav('/'); toast(t('Now using {name}', { name: u.name })); }}>
-            <Avatar user={u} size={38} /><div className="grow col" style={{ gap: 1 }}><b>{u.name}</b><span className="tiny muted">{u.role === 'support' ? t('Egeza Support') : u.location}</span></div>
+            <Avatar user={u} size={38} /><div className="grow col" style={{ gap: 1 }}><b>{u.name}</b><span className="tiny muted">{u.role === 'support' ? t('Egeza Support') : u.role === 'admin' ? t('Egeza Admin') : u.location}</span></div>
           </button>
         ))}
       </Sheet>
@@ -117,8 +124,8 @@ export function Wallet() {
   const [method, setMethod] = useState('telebirr');
   const t = useT();
   const txs = s.transactions.filter((x) => x.userId === me.id);
-  const inEscrow = s.tasks.filter((x) => x.posterId === me.id && (x.escrow === 'held' || x.escrow === 'locked')).reduce((a, x) => a + x.budget, 0);
-  const incoming = s.tasks.filter((x) => x.doerId === me.id && ['in_progress', 'pending_review', 'disputed'].includes(x.status)).reduce((a, x) => a + x.budget, 0);
+  const inEscrow = s.tasks.filter((x) => x.posterId === me.id && (x.currency ?? 'ETB') === 'ETB' && (x.escrow === 'held' || x.escrow === 'locked')).reduce((a, x) => a + x.budget, 0);
+  const incoming = s.tasks.filter((x) => x.doerId === me.id && (x.currency ?? 'ETB') === 'ETB' && ['in_progress', 'pending_review', 'disputed'].includes(x.status)).reduce((a, x) => a + x.budget, 0);
   const n = Number(amount) || 0;
   return (
     <div className="page no-tabs">
@@ -171,7 +178,7 @@ export function Notifications() {
   const list = all.filter((n) => n.userId === me.id);
   const markRead = useStore((s) => s.markNotificationsRead);
   const t = useT();
-  const icon: Record<string, string> = { escrow: '🔒', task: '📋', offer: '🤝', dispute: '⚖️', message: '💬', review: '⭐' };
+  const icon: Record<string, string> = { escrow: '🔒', task: '📋', offer: '🤝', dispute: '⚖️', message: '💬', review: '⭐', safety: '🛡️', points: '🎁' };
   return (
     <div className="page no-tabs">
       <BackBar title={t('Notifications')} right={<button className="small bold" style={{ color: 'var(--primary-dark)' }} onClick={markRead}>{t('Mark all read')}</button>} />
@@ -206,15 +213,23 @@ export function UserProfile() {
         <div className="row" style={{ gap: 6 }}>{r.count ? <><Stars value={r.avg} size={18} /><b>{r.avg.toFixed(1)}</b><span className="muted">({t('{n} reviews', { n: r.count })})</span></> : <span className="muted">{t('No reviews yet')}</span>}</div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
           {u.verified.phone && <span className="badge b-open"><ShieldCheck size={12} /> {t('Phone')}</span>}
-          {u.verified.id && <span className="badge b-open"><ShieldCheck size={12} /> {t('ID verified')}</span>}
+          {u.verified.id && <span className="badge b-open"><ShieldCheck size={12} /> {t('Fayda verified')}</span>}
           {done > 0 && <span className="badge b-progress">🏅 {t('{n} tasks done', { n: done })}</span>}
         </div>
       </div>
+      {u.role === 'member' && <SafetyActions userId={u.id} />}
       {u.bio && <div className="card"><p style={{ lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{u.bio}</p></div>}
       {u.skills.length > 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{u.skills.map((k) => <span key={k} className="chip">{k}</span>)}</div>}
       <div className="section-title">{t('Reviews')}</div>
       {reviews.map((rv) => {
         const from = s.users.find((x) => x.id === rv.fromId);
+        if (rv.kind === 'penalty') return (
+          <div key={rv.id} className="card col" style={{ gap: 6, background: 'var(--danger-soft)' }}>
+            <div className="row"><span style={{ fontSize: 20 }}>⚠️</span><b className="grow small">{t('Egeza')}</b><Stars value={rv.stars} /></div>
+            <p className="small">{t(rv.text, rv.params)}</p>
+            <span className="tiny muted">{ago(rv.createdAt, now, t)}</span>
+          </div>
+        );
         return (
           <div key={rv.id} className="card col" style={{ gap: 6 }}>
             <div className="row"><Avatar user={from} size={30} /><b className="grow small">{from?.name}</b><Stars value={rv.stars} /></div>
@@ -244,7 +259,7 @@ export function SupportDesk() {
         return (
           <Link key={d.id} to={`/dispute/${d.id}`} className="card row">
             <div className="cat-emoji">⚖️</div>
-            <div className="grow col" style={{ gap: 2 }}><b className="ellipsis">{task.title}</b><span className="small muted">{t(d.reason)} · {money(task.budget)}</span></div>
+            <div className="grow col" style={{ gap: 2 }}><b className="ellipsis">{task.title}</b><span className="small muted">{t(d.reason)} · {amt(task.budget, task.currency, t)}</span></div>
             <span className={`badge ${d.resolved ? 'b-done' : d.tier === 3 ? 'b-dispute' : 'b-progress'}`}>{d.resolved ? t('Resolved') : t('Tier {n}', { n: d.tier })}</span>
           </Link>
         );

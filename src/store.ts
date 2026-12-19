@@ -2,14 +2,20 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
   Params, Dispute, EvidenceCheck, Message, Notification, Offer, Proof, Review, Task, Transaction, User,
+  Report, Sanction, PointsEntry, Partner, Coupon, Redemption, Charity, Ad, Trip, LiveShare, Place,
 } from './types';
-import { MAX_AMOUNT, PAYMENT_IDS, AUTO_APPROVE_HOURS, HOUR, SERVICE_FEE, TIER1_HOURS, TIER2_HOURS, money, uid } from './lib';
+import {
+  MAX_AMOUNT, PAYMENT_IDS, AUTO_APPROVE_HOURS, HOUR, DAY, SERVICE_FEE, TIER1_HOURS, TIER2_HOURS, money, uid,
+  POINTS, cancelFee, NO_SHOW_MINUTES, CANCEL_RESPONSE_HOURS, SUSPENSION_DAYS, faydaHash, amt, safeUrl, REPORT_REASONS, PLACE_EMOJI,
+} from './lib';
 import { seed } from './seed';
 
 export interface NewTask {
   title: string; description: string; category: string; location: string; remote: boolean;
   dueDate: number; budget: number; paymentMethod: string; requiresPhoto: boolean;
+  currency?: 'ETB' | 'PTS'; tripId?: string;
 }
+type R = { error?: string };
 
 interface State {
   meId: string | null;
@@ -22,6 +28,16 @@ interface State {
   transactions: Transaction[];
   disputes: Dispute[];
   reviews: Review[];
+  partners: Partner[];
+  coupons: Coupon[];
+  charities: Charity[];
+  ads: Ad[];
+  trips: Trip[];
+  reports: Report[];
+  sanctions: Sanction[];
+  pointsLog: PointsEntry[];
+  redemptions: Redemption[];
+  shares: LiveShare[];
 }
 
 interface Actions {
@@ -50,6 +66,39 @@ interface Actions {
   topUp: (amount: number, method: string) => void;
   withdraw: (amount: number, method: string) => { error?: string };
   markNotificationsRead: () => void;
+  // v2: safety
+  verifyFayda: (fan: string) => R;
+  block: (userId: string) => void;
+  unblock: (userId: string) => void;
+  report: (targetId: string, reason: string, details: string, taskId?: string) => R;
+  appeal: (sanctionId: string, text: string) => R;
+  setPrivacy: (patch: Partial<User['privacy']>) => void;
+  addPlace: (label: string, area: string, emoji: string) => R;
+  removePlace: (id: string) => void;
+  startShare: (taskId: string, name: string, phone: string) => string | { error: string };
+  stopShare: (id: string) => void;
+  // v2: cancellations
+  startWork: (taskId: string, geo?: Task['startGeo']) => void;
+  posterCancel: (taskId: string) => R;
+  respondCancel: (taskId: string, waive: boolean) => void;
+  doerCancel: (taskId: string) => R;
+  reportNoShow: (taskId: string) => R;
+  // v2: trips
+  createTrip: (destination: string, area: string, leavingAt: number, note: string) => string | { error: string };
+  closeTrip: (tripId: string) => void;
+  acceptTripRequest: (taskId: string) => R;
+  // v2: points
+  redeem: (couponId: string) => { error?: string; code?: string };
+  donate: (charityId: string, points: number) => R;
+  // v2: admin
+  resolveReport: (reportId: string, action: 'sanction' | 'dismiss') => void;
+  sanctionUser: (userId: string, reason: string) => void;
+  decideAppeal: (sanctionId: string, overturn: boolean, note: string) => void;
+  savePartner: (p: Partner) => R;
+  saveCoupon: (c: Coupon) => R;
+  saveCharity: (c: Charity) => R;
+  saveAd: (a: Ad) => R;
+  adEvent: (id: string, kind: 'impression' | 'click') => void;
   tick: () => void; // runs timers: auto-approval, dispute escalation
   fastForward: (hours: number) => void;
   resetDemo: () => void;
@@ -80,45 +129,159 @@ export const useStore = create<Store>()(
       const clip = (v: string, n: number) => String(v ?? '').slice(0, n);
       const supportIds = () => get().users.filter((u) => u.role === 'support').map((u) => u.id);
 
-      /** Pay out escrow: doerPercent goes to doer (minus fee), the rest is refunded to poster. */
-      const settle = (s: State, task0: Task, doerPercent: number, reason: string, rp?: Params) => {
-        // Re-read the task and refuse to pay out twice.
+      const isAdmin = () => meUser()?.role === 'admin';
+      const adminIds = () => get().users.filter((u) => u.role === 'admin').map((u) => u.id);
+      /** Can this user take part (post, offer, chat)? Returns an error template or null. */
+      const blockReason = (u: User | null): string | null => {
+        if (!u) return 'Not allowed';
+        if (u.role === 'member' && !u.verified.id) return 'Verify your Fayda ID first.';
+        const st = standing(get().sanctions, u.id, now());
+        if (st.level === 'banned') return 'Your account is banned.';
+        if (st.level === 'suspended') return 'Your account is suspended.';
+        return null;
+      };
+      const blockedBetween = (a?: string, b?: string) => {
+        if (!a || !b) return false;
+        const ua = get().users.find((u) => u.id === a), ub = get().users.find((u) => u.id === b);
+        return !!(ua?.blocked.includes(b) || ub?.blocked.includes(a));
+      };
+      const pe = (userId: string, amount: number, label: string, params?: Params, taskId?: string): PointsEntry => ({ id: uid('pe'), userId, amount, label, params, taskId, createdAt: now() });
+
+      /** Next step on the warning → suspension → ban ladder. */
+      const sanctionPatch = (s: State, userId: string, reason: string, by: string, params?: Params) => {
+        const mine = s.sanctions.filter((x) => x.userId === userId && x.active);
+        if (mine.some((x) => x.level === 'ban')) return {};
+        const level: Sanction['level'] = mine.some((x) => x.level === 'suspension') ? 'ban' : mine.some((x) => x.level === 'warning') ? 'suspension' : 'warning';
+        const sc: Sanction = { id: uid('sa'), userId, level, reason, params, createdAt: now(), by, active: true, appeal: null, until: level === 'suspension' ? now() + SUSPENSION_DAYS * DAY : undefined };
+        const text = level === 'warning' ? '⚠️ You received a warning: {reason}. You can appeal from Safety & privacy.'
+          : level === 'suspension' ? '⛔ Your account is suspended for {days} days: {reason}. You can appeal.'
+          : '⛔ Your account has been permanently banned: {reason}. You can appeal.';
+        return { sanctions: [sc, ...s.sanctions], notifications: [notify(userId, text, '/safety', 'safety', { reason, days: SUSPENSION_DAYS }), ...s.notifications] };
+      };
+
+      /** Points for a fully completed, paid task, with anti-collusion checks. */
+      const taskPoints = (s: State, task: Task) => {
+        const log: PointsEntry[] = [];
+        const delta: Record<string, number> = {};
+        if ((task.currency ?? 'ETB') !== 'ETB' || !task.doerId || task.pointsAwarded) return { log, delta, awarded: false };
+        const t = now();
+        const why = (): string | null => {
+          if (task.budget < POINTS.minTaskEtb) return 'task under {min}';
+          const both = [task.posterId, task.doerId].map((id) => s.users.find((u) => u.id === id));
+          if (both.some((u) => !u?.verified.id)) return 'both people must be Fayda-verified';
+          const pair = s.tasks.filter((x) => x.pointsAwarded && x.completedAt && t - x.completedAt < 30 * DAY &&
+            ((x.posterId === task.posterId && x.doerId === task.doerId) || (x.posterId === task.doerId && x.doerId === task.posterId))).length;
+          if (pair >= POINTS.pairLimit) return 'limit of {n} rewarded tasks with the same person per 30 days';
+          return null;
+        };
+        const w = why();
+        if (w) {
+          log.push(pe(task.doerId, 0, 'No points for “{title}”: ' + w, { title: task.title, min: money(POINTS.minTaskEtb), n: POINTS.pairLimit }, task.id));
+          return { log, delta, awarded: false };
+        }
+        for (const [uidd, n, label] of [[task.doerId, POINTS.doerComplete, 'Completed “{title}”'], [task.posterId, POINTS.posterComplete, 'Your task “{title}” was completed']] as const) {
+          const got = capLeft(s, uidd, t);
+          const give = Math.min(n, got);
+          log.push(give > 0 ? pe(uidd, give, label, { title: task.title }, task.id) : pe(uidd, 0, 'Daily points limit reached ({cap})', { cap: POINTS.dailyCap }, task.id));
+          if (give > 0) delta[uidd] = (delta[uidd] ?? 0) + give;
+        }
+        return { log, delta, awarded: true };
+      };
+      const capLeft = (s: State, userId: string, t: number) =>
+        Math.max(0, POINTS.dailyCap - s.pointsLog.filter((x) => x.userId === userId && x.amount > 0 && t - x.createdAt < DAY && !x.label.startsWith('Points payment') && !x.label.startsWith('Points refund') && !x.label.startsWith('Cancellation fee')).reduce((a, x) => a + x.amount, 0));
+
+      /**
+       * Move escrow: `doerGross` goes to the doer (minus commission when `commission`), the rest back to the poster.
+       * Works for ETB (wallet) and points tasks. Refuses to pay out twice.
+       */
+      const distribute = (s: State, task0: Task, doerGross: number, o: { commission: boolean; status: Task['status']; escrow: Task['escrow']; reason: string; rp?: Params; doerLabel?: string }) => {
         const task = s.tasks.find((x) => x.id === task0.id);
         if (!task || (task.escrow !== 'held' && task.escrow !== 'locked')) return {};
-        doerPercent = Math.max(0, Math.min(100, Math.round(doerPercent)));
-        const doerGross = Math.round(task.budget * doerPercent) / 100;
-        const fee = Math.round(doerGross * SERVICE_FEE * 100) / 100;
-        const doerNet = doerGross - fee;
-        const refund = Math.round((task.budget - doerGross) * 100) / 100;
+        const pts = task.currency === 'PTS';
+        const cur = task.currency ?? 'ETB';
+        doerGross = Math.max(0, Math.min(task.budget, pts ? Math.round(doerGross) : r2(doerGross)));
+        const fee = o.commission && !pts ? r2(doerGross * SERVICE_FEE) : 0;
+        const doerNet = r2(doerGross - fee);
+        const refund = pts ? task.budget - doerGross : r2(task.budget - doerGross);
+        const field = pts ? 'points' : 'wallet';
+        const reward = o.status === 'completed' && doerGross === task.budget ? taskPoints(s, task) : { log: [], delta: {} as Record<string, number>, awarded: false };
         const users = s.users.map((u) => {
-          if (u.id === task.doerId) return { ...u, wallet: u.wallet + doerNet };
-          if (u.id === task.posterId) return { ...u, wallet: u.wallet + refund };
-          return u;
+          let x = u;
+          if (u.id === task.doerId && doerNet) x = { ...x, [field]: x[field] + doerNet };
+          if (u.id === task.posterId && refund) x = { ...x, [field]: x[field] + refund };
+          if (reward.delta[u.id]) x = { ...x, points: x.points + reward.delta[u.id] };
+          return x;
         });
         const txs: Transaction[] = [];
+        const plog: PointsEntry[] = [...reward.log];
         const notes: Notification[] = [];
         const link = `/task/${task.id}`;
+        const show = (n: number) => amt(n, cur);
         if (doerGross > 0 && task.doerId) {
-          txs.push(tx(task.doerId, 'payout', doerGross, 'Payout: {title}', task.id, { title: task.title }));
-          txs.push(tx(task.doerId, 'fee', -fee, 'Egeza service fee ({pct}%)', task.id, { pct: SERVICE_FEE * 100 }));
-          notes.push(notify(task.doerId, '{amount} was released to your wallet for “{title}”.', link, 'escrow', { amount: money(doerNet), title: task.title }));
+          if (pts) plog.push(pe(task.doerId, doerGross, o.doerLabel ?? 'Points payment: {title}', { title: task.title }, task.id));
+          else {
+            txs.push(tx(task.doerId, 'payout', doerGross, o.doerLabel ?? 'Payout: {title}', task.id, { title: task.title }));
+            if (fee) txs.push(tx(task.doerId, 'fee', -fee, 'Egeza service fee ({pct}%)', task.id, { pct: SERVICE_FEE * 100 }));
+          }
+          notes.push(notify(task.doerId, '{amount} was released to you for “{title}”.', link, 'escrow', { amount: show(doerNet), title: task.title }));
         }
         if (refund > 0) {
-          txs.push(tx(task.posterId, 'escrow_refund', refund, 'Escrow refund: {title}', task.id, { title: task.title }));
-          notes.push(notify(task.posterId, '{amount} was refunded to your wallet for “{title}”.', link, 'escrow', { amount: money(refund), title: task.title }));
+          if (pts) plog.push(pe(task.posterId, refund, 'Points refund: {title}', { title: task.title }, task.id));
+          else txs.push(tx(task.posterId, 'escrow_refund', refund, 'Escrow refund: {title}', task.id, { title: task.title }));
+          notes.push(notify(task.posterId, '{amount} was refunded to you for “{title}”.', link, 'escrow', { amount: show(refund), title: task.title }));
         }
-        if (doerGross > 0 && task.doerId) {
-          notes.push(notify(task.posterId, 'Escrow for “{title}” has been settled. Leave a review!', link, 'review', { title: task.title }));
+        if (o.status === 'completed' && task.doerId) {
+          notes.push(notify(task.posterId, 'Rate {name} for “{title}”. Reviews keep Egeza safe.', link, 'review', { name: s.users.find((u) => u.id === task.doerId)?.name ?? '', title: task.title }));
+          notes.push(notify(task.doerId, 'Rate {name} for “{title}”. Reviews keep Egeza safe.', link, 'review', { name: s.users.find((u) => u.id === task.posterId)?.name ?? '', title: task.title }));
         }
-        const escrow: Task['escrow'] = doerPercent === 100 ? 'released' : doerPercent === 0 ? 'refunded' : 'split';
-        const status: Task['status'] = doerPercent === 0 && !task.doerId ? 'cancelled' : 'completed';
         return {
           users,
-          tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, escrow, status, completedAt: now() } : t)),
+          tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, escrow: o.escrow, status: o.status, completedAt: now(), cancelRequest: null, pointsAwarded: t.pointsAwarded || reward.awarded } : t)),
           transactions: [...txs, ...s.transactions],
+          pointsLog: [...plog, ...s.pointsLog],
           notifications: [...notes, ...s.notifications],
-          messages: [...s.messages, sys(`task:${task.id}`, reason, rp)],
+          messages: [...s.messages, sys(`task:${task.id}`, o.reason, o.rp)],
+          shares: s.shares.map((x) => (x.taskId === task.id ? { ...x, active: false } : x)),
         };
+      };
+      /** Settle by percentage (approval, disputes). */
+      const settle = (s: State, task0: Task, doerPercent: number, reason: string, rp?: Params) => {
+        const task = s.tasks.find((x) => x.id === task0.id) ?? task0;
+        doerPercent = Math.max(0, Math.min(100, Math.round(doerPercent)));
+        const gross = task.currency === 'PTS' ? Math.round((task.budget * doerPercent) / 100) : Math.round(task.budget * doerPercent) / 100;
+        const escrow: Task['escrow'] = doerPercent === 100 ? 'released' : doerPercent === 0 ? 'refunded' : 'split';
+        const status: Task['status'] = doerPercent === 0 && !task.doerId ? 'cancelled' : 'completed';
+        return distribute(s, task, gross, { commission: true, status, escrow, reason, rp });
+      };
+
+      /** Doer cancelled or did not show: full amount stays safe for the poster, task reopens, doer gets a rating penalty. */
+      const reopen = (s: State, task: Task, noShow: boolean) => {
+        const doerId = task.doerId!;
+        const penalty: Review = { id: uid('r'), taskId: task.id, fromId: 'system', toId: doerId, stars: 1, kind: 'penalty', createdAt: now(),
+          text: noShow ? 'Rating penalty: did not show up for “{title}”' : 'Rating penalty: cancelled “{title}” after being accepted', params: { title: task.title } };
+        const recent = s.reviews.filter((r) => r.kind === 'penalty' && r.toId === doerId && now() - r.createdAt < 30 * DAY).length + 1;
+        const warnedRecently = s.sanctions.some((x) => x.userId === doerId && x.active && x.reason === 'Repeated cancellations' && now() - x.createdAt < 30 * DAY);
+        const base: Partial<State> = {
+          tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, status: 'open', doerId: undefined, acceptedAt: undefined, startedAt: undefined, startGeo: null, cancelRequest: null } : t)),
+          offers: s.offers.map((o) => (o.taskId !== task.id ? o : o.doerId === doerId ? { ...o, status: 'withdrawn' } : o.status === 'declined' ? { ...o, status: 'pending' } : o)),
+          reviews: [...s.reviews, penalty],
+          shares: s.shares.map((x) => (x.taskId === task.id ? { ...x, active: false } : x)),
+          messages: [...s.messages, sys(`task:${task.id}`, noShow ? 'The doer did not show up within {m} minutes. The task is open again and your full payment is safe.' : 'The doer cancelled. The task is open again and your full payment is safe.', { m: NO_SHOW_MINUTES })],
+          notifications: [
+            notify(task.posterId, noShow ? 'No-show recorded on “{title}”. Your full {amount} is safe: pick another doer or cancel for a full refund.' : '{name} cancelled “{title}”. Your full {amount} is safe: pick another doer or cancel for a full refund.', `/task/${task.id}`, 'task', { title: task.title, amount: amt(task.budget, task.currency), name: s.users.find((u) => u.id === doerId)?.name ?? '' }),
+            notify(doerId, 'A rating penalty was added for “{title}”. Repeated cancellations lead to warnings.', `/task/${task.id}`, 'safety', { title: task.title }),
+            ...s.notifications,
+          ],
+        };
+        if (recent >= 2 && !warnedRecently) {
+          const mine = s.sanctions.filter((x) => x.userId === doerId && x.active);
+          if (!mine.some((x) => x.level !== 'warning')) {
+            const sc: Sanction = { id: uid('sa'), userId: doerId, level: 'warning', reason: 'Repeated cancellations', createdAt: now(), by: 'auto', active: true, appeal: null };
+            base.sanctions = [sc, ...s.sanctions];
+            base.notifications = [notify(doerId, '⚠️ You received a warning: {reason}. You can appeal from Safety & privacy.', '/safety', 'safety', { reason: 'Repeated cancellations' }), ...base.notifications!];
+          }
+        }
+        return base;
       };
 
       const runTier1 = (task: Task, openedBy: string): { checks: EvidenceCheck[]; suggestion: Dispute['autoSuggestion'] } => {
@@ -164,6 +327,7 @@ export const useStore = create<Store>()(
           const u: User = {
             id: uid('u'), name, location, skills, bio: '', role: 'member', avatarColor: ['#00BCD4', '#FFC107', '#7C4DFF', '#FF7043', '#26A69A'][Math.floor(Math.random() * 5)],
             verified: { phone: true, id: false }, joinedAt: now(), wallet: 0,
+            points: 0, fayda: null, blocked: [], places: [], privacy: { savePlaces: false, shareLocation: false }, trustedContact: null,
           };
           set((s) => ({ users: [...s.users, u], meId: u.id }));
         },
@@ -172,17 +336,31 @@ export const useStore = create<Store>()(
         postTask: (t) => {
           const me = meUser();
           if (!me || me.role !== 'member') return { error: 'Not allowed' };
-          t = { ...t, budget: r2(t.budget), title: clip(t.title, 80).trim(), description: clip(t.description, 2000), location: clip(t.location, 120) };
+          const br = blockReason(me);
+          if (br) return { error: br };
+          const pts = t.currency === 'PTS';
+          t = { ...t, currency: pts ? 'PTS' : 'ETB', paymentMethod: pts ? 'points' : t.paymentMethod, budget: pts ? Math.round(t.budget) : r2(t.budget), title: clip(t.title, 80).trim(), description: clip(t.description, 2000), location: clip(t.location, 120) };
           if (!okAmount(t.budget) || t.title.length < 3 || !Number.isFinite(t.dueDate)) return { error: 'Please check the task details.' };
-          if (!PAYMENT_IDS.includes(t.paymentMethod)) return { error: 'Choose Chapa, CBE Birr or telebirr.' };
+          if (!pts && !PAYMENT_IDS.includes(t.paymentMethod)) return { error: 'Choose Chapa, CBE Birr or telebirr.' };
+          if (pts && t.budget > me.points) return { error: 'Not enough points.' };
+          let trip: Trip | undefined;
+          if (t.tripId) {
+            trip = get().trips.find((x) => x.id === t.tripId);
+            if (!trip || trip.status !== 'open' || trip.userId === me.id || blockedBetween(me.id, trip.userId)) return { error: 'Not allowed' };
+          }
           const task: Task = {
             ...t, id: uid('task'), posterId: me.id, status: 'open', escrow: 'held', createdAt: now(), reviewedBy: [],
           };
+          const show = amt(t.budget, task.currency);
           set((s) => ({
             tasks: [task, ...s.tasks],
-            transactions: [tx(me.id, 'escrow_hold', -t.budget, 'Escrow funded via {method}: {title}', task.id, { method: t.paymentMethod, title: t.title }), ...s.transactions],
-            notifications: [notify(me.id, '{amount} is now held safely in escrow for “{title}”.', `/task/${task.id}`, 'escrow', { amount: money(t.budget), title: t.title }), ...s.notifications],
-            messages: [...s.messages, sys(`task:${task.id}`, 'Task posted. {amount} held in escrow.', { amount: money(t.budget) })],
+            users: pts ? s.users.map((u) => (u.id === me.id ? { ...u, points: u.points - t.budget } : u)) : s.users,
+            pointsLog: pts ? [pe(me.id, -t.budget, 'Points held in escrow: {title}', { title: t.title }, task.id), ...s.pointsLog] : s.pointsLog,
+            transactions: pts ? s.transactions : [tx(me.id, 'escrow_hold', -t.budget, 'Escrow funded via {method}: {title}', task.id, { method: t.paymentMethod, title: t.title }), ...s.transactions],
+            notifications: [
+              ...(trip ? [notify(trip.userId, '{name} asked you to bring something on your trip to {place}: “{title}”.', `/trips/${trip.id}`, 'task', { name: me.name, place: trip.destination, title: t.title })] : []),
+              notify(me.id, '{amount} is now held safely in escrow for “{title}”.', `/task/${task.id}`, 'escrow', { amount: show, title: t.title }), ...s.notifications],
+            messages: [...s.messages, sys(`task:${task.id}`, 'Task posted. {amount} held in escrow.', { amount: show })],
           }));
           return task.id;
         },
@@ -202,11 +380,13 @@ export const useStore = create<Store>()(
           const task = s.tasks.find((t) => t.id === taskId);
           const me = meUser();
           amount = r2(amount);
-          if (!task || !me || me.role !== 'member' || task.status !== 'open' || task.posterId === me.id || !okAmount(amount)) return;
+          if (!task || !me || me.role !== 'member' || task.status !== 'open' || task.posterId === me.id || !okAmount(amount) || task.tripId) return;
+          if (blockReason(me) || blockedBetween(me.id, task.posterId)) return;
+          if (task.currency === 'PTS') amount = Math.round(amount);
           const offer: Offer = { id: uid('o'), taskId, doerId: me.id, amount, message: clip(message, 600), createdAt: now(), status: 'pending' };
           set((s) => ({
             offers: [...s.offers.filter((o) => !(o.taskId === taskId && o.doerId === me.id && o.status === 'pending')), offer],
-            notifications: [notify(task.posterId, '{name} offered {amount} on “{title}”.', `/task/${taskId}`, 'offer', { name: me.name, amount: money(amount), title: task.title }), ...s.notifications],
+            notifications: [notify(task.posterId, '{name} offered {amount} on “{title}”.', `/task/${taskId}`, 'offer', { name: me.name, amount: amt(amount, task.currency), title: task.title }), ...s.notifications],
           }));
         },
         withdrawOffer: (offerId) => set((s) => ({ offers: s.offers.map((o) => (o.id === offerId && o.doerId === s.meId && o.status === 'pending' ? { ...o, status: 'withdrawn' } : o)) })),
@@ -217,24 +397,34 @@ export const useStore = create<Store>()(
           const task = offer && s.tasks.find((t) => t.id === offer.taskId);
           if (!offer || !task || offer.status !== 'pending' || task.status !== 'open' || task.posterId !== s.meId) return { error: 'Not allowed' };
           const poster = s.users.find((u) => u.id === task.posterId)!;
+          const br = blockReason(poster);
+          if (br) return { error: br };
+          if (blockedBetween(poster.id, offer.doerId)) return { error: 'You can’t work with someone you blocked.' };
           const diff = offer.amount - task.budget;
           const doer = s.users.find((u) => u.id === offer.doerId)!;
+          if (task.currency === 'PTS' && diff > poster.points) return { error: 'Not enough points.' };
           set((s) => {
             const txs: Transaction[] = [];
             let users = s.users;
-            if (diff > 0) {
+            let pointsLog = s.pointsLog;
+            if (task.currency === 'PTS') {
+              if (diff) {
+                users = users.map((u) => (u.id === poster.id ? { ...u, points: u.points - diff } : u));
+                pointsLog = [pe(poster.id, -diff, diff > 0 ? 'Points held in escrow: {title}' : 'Points refund: {title}', { title: task.title }, task.id), ...pointsLog];
+              }
+            } else if (diff > 0) {
               txs.push(tx(poster.id, 'escrow_topup', -diff, 'Escrow top-up: {title}', task.id, { title: task.title }));
             } else if (diff < 0) {
               txs.push(tx(poster.id, 'escrow_refund', -diff, 'Escrow adjusted to accepted offer: {title}', task.id, { title: task.title }));
               users = users.map((u) => (u.id === poster.id ? { ...u, wallet: u.wallet - diff } : u));
             }
             return {
-              users,
+              users, pointsLog,
               tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, doerId: doer.id, budget: offer.amount, status: 'in_progress', acceptedAt: now() } : t)),
               offers: s.offers.map((o) => (o.taskId === task.id && o.status === 'pending' ? { ...o, status: o.id === offerId ? 'accepted' : 'declined' } : o)),
               transactions: [...txs, ...s.transactions],
               notifications: [notify(doer.id, '🎉 {name} accepted your offer on “{title}”. It\'s in progress!', `/task/${task.id}`, 'task', { name: poster.name, title: task.title }), ...s.notifications],
-              messages: [...s.messages, sys(`task:${task.id}`, '{poster} accepted {doer}\'s offer of {amount}. Task is now in progress.', { poster: poster.name, doer: doer.name, amount: money(offer.amount) })],
+              messages: [...s.messages, sys(`task:${task.id}`, '{poster} accepted {doer}\'s offer of {amount}. Task is now in progress.', { poster: poster.name, doer: doer.name, amount: amt(offer.amount, task.currency) })],
             };
           });
           return {};
@@ -254,6 +444,7 @@ export const useStore = create<Store>()(
           if (kind === 'task') {
             const t = s.tasks.find((t) => t.id === id);
             if (!t || !t.doerId || (t.posterId !== me.id && t.doerId !== me.id) || t.status === 'cancelled') return;
+            if (blockReason(me) || blockedBetween(t.posterId, t.doerId)) return;
             recipients = [t.posterId, t.doerId].filter((x): x is string => !!x && x !== me.id);
             link = `/chat/${id}`;
           } else {
@@ -279,7 +470,7 @@ export const useStore = create<Store>()(
           proof = { ...proof, note: clip(proof.note, 1000), photos: proof.photos.filter((p) => typeof p === 'string' && p.startsWith('data:image/')).slice(0, 6) };
           if (task.requiresPhoto && !proof.photos.length) return;
           set((s) => ({
-            tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, status: 'pending_review', proof: { ...proof, submittedAt: now() }, autoApproveAt: now() + AUTO_APPROVE_HOURS * HOUR } : t)),
+            tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, status: 'pending_review', startedAt: t.startedAt ?? now(), proof: { ...proof, geo: me.privacy.shareLocation ? proof.geo ?? null : null, submittedAt: now() }, autoApproveAt: now() + AUTO_APPROVE_HOURS * HOUR } : t)),
             notifications: [notify(task.posterId, '{name} marked “{title}” as complete. Please review within 48 hours.', `/task/${taskId}`, 'task', { name: me.name, title: task.title }), ...s.notifications],
             messages: [...s.messages, sys(`task:${taskId}`, proof.photos.length ? '{name} marked the task complete with {n} photo(s). Auto-approval in 48h.' : '{name} marked the task complete. Auto-approval in 48h.', { name: me.name, n: proof.photos.length })],
           }));
@@ -404,7 +595,12 @@ export const useStore = create<Store>()(
           stars = Math.max(1, Math.min(5, Math.round(stars)));
           text = clip(text, 500);
           const toId = me === task.posterId ? task.doerId! : task.posterId;
+          const bonus = stars === 5 ? POINTS.review5 : stars === 4 ? POINTS.review4 : 0;
+          // Rating points only for tasks that passed the anti-collusion checks, and within the daily cap.
+          const give = bonus && task.pointsAwarded ? Math.min(bonus, capLeft(s, toId, now())) : 0;
           set((s) => ({
+            users: give ? s.users.map((u) => (u.id === toId ? { ...u, points: u.points + give } : u)) : s.users,
+            pointsLog: give ? [pe(toId, give, '{stars}★ rating on “{title}”', { stars, title: task.title }, task.id), ...s.pointsLog] : s.pointsLog,
             reviews: [...s.reviews, { id: uid('r'), taskId, fromId: me, toId, stars, text, createdAt: now() }],
             tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, reviewedBy: [...t.reviewedBy, me] } : t)),
             notifications: [notify(toId, 'You received a {stars}★ review for “{title}”.', `/user/${toId}`, 'review', { stars, title: task.title }), ...s.notifications],
@@ -427,6 +623,263 @@ export const useStore = create<Store>()(
           return {};
         },
 
+        // ── v2: Safety
+        verifyFayda: (fan) => {
+          const me = meUser();
+          const digits = String(fan ?? '').replace(/\D/g, '');
+          if (!me) return { error: 'Not allowed' };
+          if (digits.length !== 12 || /^(\d)\1+$/.test(digits)) return { error: 'Enter the 12-digit Fayda number (FAN).' };
+          const hash = faydaHash(digits);
+          if (get().users.some((u) => u.id !== me.id && u.fayda?.hash === hash)) return { error: 'This Fayda ID is already linked to another account.' };
+          set((s) => ({ users: s.users.map((u) => (u.id === me.id ? { ...u, verified: { ...u.verified, id: true }, fayda: { last4: digits.slice(-4), hash, verifiedAt: now() } } : u)) }));
+          return {};
+        },
+        block: (userId) => {
+          const me = meUser();
+          if (!me || userId === me.id || !get().users.some((u) => u.id === userId)) return;
+          set((s) => ({ users: s.users.map((u) => (u.id === me.id && !u.blocked.includes(userId) ? { ...u, blocked: [...u.blocked, userId] } : u)) }));
+        },
+        unblock: (userId) => set((s) => ({ users: s.users.map((u) => (u.id === s.meId ? { ...u, blocked: u.blocked.filter((x) => x !== userId) } : u)) })),
+        report: (targetId, reason, details, taskId) => {
+          const me = meUser();
+          if (!me || targetId === me.id || !get().users.some((u) => u.id === targetId)) return { error: 'Not allowed' };
+          if (!REPORT_REASONS.includes(reason)) return { error: 'Not allowed' };
+          if (get().reports.some((r) => r.reporterId === me.id && r.targetId === targetId && r.status === 'open')) return { error: 'You already reported this person. Our team is reviewing it.' };
+          const r: Report = { id: uid('rep'), reporterId: me.id, targetId, taskId, reason, details: clip(details, 1000).trim(), createdAt: now(), status: 'open' };
+          set((s) => ({
+            reports: [r, ...s.reports],
+            notifications: [...adminIds().map((a) => notify(a, 'New safety report: {reason}', '/admin', 'safety', { reason })), ...s.notifications],
+          }));
+          return {};
+        },
+        appeal: (sanctionId, text) => {
+          const me = meUser();
+          const sc = get().sanctions.find((x) => x.id === sanctionId);
+          text = clip(text, 1000).trim();
+          if (!me || !sc || sc.userId !== me.id || !sc.active || sc.appeal || text.length < 10) return { error: 'Not allowed' };
+          set((s) => ({
+            sanctions: s.sanctions.map((x) => (x.id === sanctionId ? { ...x, appeal: { text, at: now(), status: 'pending' } } : x)),
+            notifications: [...adminIds().map((a) => notify(a, 'New appeal from {name}', '/admin', 'safety', { name: me.name })), ...s.notifications],
+          }));
+          return {};
+        },
+        setPrivacy: (patch) => set((s) => ({
+          users: s.users.map((u) => {
+            if (u.id !== s.meId) return u;
+            const privacy = { savePlaces: !!(patch.savePlaces ?? u.privacy.savePlaces), shareLocation: !!(patch.shareLocation ?? u.privacy.shareLocation) };
+            // Turning saved places off deletes them.
+            return { ...u, privacy, places: privacy.savePlaces ? u.places : [] };
+          }),
+        })),
+        addPlace: (label, area, emoji) => {
+          const me = meUser();
+          label = clip(label, 40).trim(); area = clip(area, 60).trim();
+          if (!me || !me.privacy.savePlaces) return { error: 'Turn on saved places first.' };
+          if (label.length < 2 || area.length < 2) return { error: 'Please check the task details.' };
+          if (me.places.length >= 8) return { error: 'You can save up to 8 places.' };
+          const pl: Place = { id: uid('pl'), label, area, emoji: PLACE_EMOJI.includes(emoji) ? emoji : '📍' };
+          set((s) => ({ users: s.users.map((u) => (u.id === me.id ? { ...u, places: [...u.places, pl] } : u)) }));
+          return {};
+        },
+        removePlace: (id) => set((s) => ({ users: s.users.map((u) => (u.id === s.meId ? { ...u, places: u.places.filter((p) => p.id !== id) } : u)) })),
+        startShare: (taskId, name, phone) => {
+          const me = meUser();
+          const task = get().tasks.find((t) => t.id === taskId);
+          name = clip(name, 40).trim(); phone = clip(phone, 20).replace(/[^\d+]/g, '');
+          if (!me || !task || (task.posterId !== me.id && task.doerId !== me.id) || !['in_progress', 'pending_review'].includes(task.status)) return { error: 'Not allowed' };
+          if (name.length < 2 || phone.replace(/\D/g, '').length < 9) return { error: 'Enter your contact’s name and phone number.' };
+          const id = uid('live') + uid();
+          const sh: LiveShare = { id, taskId, userId: me.id, contactName: name, contactPhone: phone, createdAt: now(), expiresAt: now() + DAY, active: true };
+          set((s) => ({
+            shares: [sh, ...s.shares.map((x) => (x.taskId === taskId && x.userId === me.id ? { ...x, active: false } : x))],
+            users: s.users.map((u) => (u.id === me.id ? { ...u, trustedContact: { name, phone } } : u)),
+          }));
+          return id;
+        },
+        stopShare: (id) => set((s) => ({ shares: s.shares.map((x) => (x.id === id && x.userId === s.meId ? { ...x, active: false } : x)) })),
+
+        // ── v2: Cancellations
+        startWork: (taskId, geo) => {
+          const me = meUser();
+          const task = get().tasks.find((t) => t.id === taskId);
+          if (!me || !task || task.doerId !== me.id || task.status !== 'in_progress' || task.startedAt || task.cancelRequest) return;
+          const g = me.privacy.shareLocation && geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng) ? geo : null;
+          set((s) => ({
+            tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, startedAt: now(), startGeo: g } : t)),
+            messages: [...s.messages, sys(`task:${taskId}`, '{name} checked in and started work.', { name: me.name })],
+            notifications: [notify(task.posterId, '{name} has arrived and started “{title}”.', `/task/${taskId}`, 'task', { name: me.name, title: task.title }), ...s.notifications],
+          }));
+        },
+        posterCancel: (taskId) => {
+          const task = get().tasks.find((t) => t.id === taskId);
+          const me = meUser();
+          if (!me || !task || task.posterId !== me.id) return { error: 'Not allowed' };
+          if (task.status === 'open') { get().cancelTask(taskId); return {}; }
+          if (task.status !== 'in_progress' || task.startedAt) return { error: 'Work has started. Open a dispute instead.' };
+          if (task.cancelRequest) return {};
+          const fee = cancelFee(task.budget, task.currency);
+          set((s) => ({
+            tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, cancelRequest: { by: me.id, at: now(), fee } } : t)),
+            messages: [...s.messages, sys(`task:${taskId}`, '{name} wants to cancel. The doer can agree to a full refund or receive the {fee} cancellation fee.', { name: me.name, fee: amt(fee, task.currency) })],
+            notifications: [notify(task.doerId!, '{name} wants to cancel “{title}”. Agree to a full refund or keep the {fee} cancellation fee.', `/task/${taskId}`, 'task', { name: me.name, title: task.title, fee: amt(fee, task.currency) }), ...s.notifications],
+          }));
+          return {};
+        },
+        respondCancel: (taskId, waive) => {
+          const task = get().tasks.find((t) => t.id === taskId);
+          if (!task || task.doerId !== get().meId || task.status !== 'in_progress' || !task.cancelRequest) return;
+          const fee = waive ? 0 : task.cancelRequest.fee;
+          set((s) => distribute(s, task, fee, {
+            commission: false, status: 'cancelled', escrow: fee ? 'split' : 'refunded', doerLabel: 'Cancellation fee: {title}',
+            reason: waive ? 'Task cancelled. The doer agreed to a full refund.' : 'Task cancelled. {fee} cancellation fee went to the doer and the rest was refunded.', rp: { fee: amt(fee, task.currency) },
+          }));
+        },
+        doerCancel: (taskId) => {
+          const task = get().tasks.find((t) => t.id === taskId);
+          if (!task || task.doerId !== get().meId || task.status !== 'in_progress') return { error: 'Not allowed' };
+          if (task.startedAt) return { error: 'Work has started. Open a dispute instead.' };
+          set((s) => reopen(s, task, false));
+          return {};
+        },
+        reportNoShow: (taskId) => {
+          const task = get().tasks.find((t) => t.id === taskId);
+          if (!task || task.posterId !== get().meId || task.status !== 'in_progress' || task.startedAt || !task.doerId) return { error: 'Not allowed' };
+          if (now() < task.dueDate + NO_SHOW_MINUTES * 60000) return { error: 'You can report a no-show {m} minutes after the agreed time.' };
+          set((s) => reopen(s, task, true));
+          return {};
+        },
+
+        // ── v2: Trips ("I'm heading to…")
+        createTrip: (destination, area, leavingAt, note) => {
+          const me = meUser();
+          const br = blockReason(me);
+          if (br || !me) return { error: br ?? 'Not allowed' };
+          destination = clip(destination, 60).trim(); area = clip(area, 60).trim(); note = clip(note, 300).trim();
+          if (destination.length < 2 || area.length < 2 || !Number.isFinite(leavingAt)) return { error: 'Please check the task details.' };
+          if (get().trips.filter((x) => x.userId === me.id && x.status === 'open').length >= 3) return { error: 'You can have up to 3 open trips.' };
+          const trip: Trip = { id: uid('trip'), userId: me.id, destination, area, leavingAt, note, createdAt: now(), status: 'open' };
+          set((s) => ({ trips: [trip, ...s.trips] }));
+          return trip.id;
+        },
+        closeTrip: (tripId) => {
+          const trip = get().trips.find((x) => x.id === tripId);
+          if (!trip || trip.userId !== get().meId || trip.status !== 'open') return;
+          set((s) => ({ trips: s.trips.map((x) => (x.id === tripId ? { ...x, status: 'closed' } : x)) }));
+          // Requests nobody accepted are refunded in full.
+          for (const t of get().tasks.filter((x) => x.tripId === tripId && x.status === 'open')) {
+            set((s) => ({
+              ...settle(s, t, 0, 'Trip closed. Request cancelled and refunded in full.'),
+            }));
+          }
+        },
+        acceptTripRequest: (taskId) => {
+          const me = meUser();
+          const task = get().tasks.find((t) => t.id === taskId);
+          const trip = task && get().trips.find((x) => x.id === task.tripId);
+          if (!me || !task || !trip || trip.userId !== me.id || task.status !== 'open') return { error: 'Not allowed' };
+          const br = blockReason(me);
+          if (br) return { error: br };
+          if (blockedBetween(me.id, task.posterId)) return { error: 'Not allowed' };
+          set((s) => ({
+            tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, doerId: me.id, status: 'in_progress', acceptedAt: now() } : t)),
+            messages: [...s.messages, sys(`task:${taskId}`, '{name} will bring this on their trip to {place}.', { name: me.name, place: trip.destination })],
+            notifications: [notify(task.posterId, '{name} accepted your request “{title}”.', `/task/${taskId}`, 'task', { name: me.name, title: task.title }), ...s.notifications],
+          }));
+          return {};
+        },
+
+        // ── v2: Points
+        redeem: (couponId) => {
+          const me = meUser();
+          const c = get().coupons.find((x) => x.id === couponId);
+          const partner = c && get().partners.find((p) => p.id === c.partnerId);
+          if (!me || me.role !== 'member' || !c || !c.active || !partner?.active) return { error: 'Not allowed' };
+          if (blockReason(me)) return { error: blockReason(me)! };
+          if (c.stock <= 0) return { error: 'This coupon is sold out.' };
+          if (me.points < c.cost) return { error: 'Not enough points.' };
+          const code = 'EGZ-' + uid().slice(0, 4).toUpperCase() + '-' + uid().slice(0, 4).toUpperCase();
+          set((s) => ({
+            users: s.users.map((u) => (u.id === me.id ? { ...u, points: u.points - c.cost } : u)),
+            coupons: s.coupons.map((x) => (x.id === couponId ? { ...x, stock: x.stock - 1 } : x)),
+            redemptions: [{ id: uid('rd'), userId: me.id, couponId, code, createdAt: now(), expiresAt: now() + c.validDays * DAY }, ...s.redemptions],
+            pointsLog: [pe(me.id, -c.cost, 'Redeemed: {title} ({partner})', { title: c.title, partner: partner.name }), ...s.pointsLog],
+          }));
+          return { code };
+        },
+        donate: (charityId, points) => {
+          const me = meUser();
+          const ch = get().charities.find((x) => x.id === charityId);
+          points = Math.round(points);
+          if (!me || me.role !== 'member' || !ch || !ch.active || !Number.isFinite(points)) return { error: 'Not allowed' };
+          if (points < POINTS.minDonation) return { error: 'The minimum donation is {n} points.' };
+          if (points > me.points) return { error: 'Not enough points.' };
+          set((s) => ({
+            users: s.users.map((u) => (u.id === me.id ? { ...u, points: u.points - points } : u)),
+            pointsLog: [pe(me.id, -points, 'Donated to {name}', { name: ch.name }), ...s.pointsLog],
+          }));
+          return {};
+        },
+
+        // ── v2: Admin
+        resolveReport: (reportId, action) => {
+          if (!isAdmin()) return;
+          const r = get().reports.find((x) => x.id === reportId);
+          if (!r || r.status !== 'open') return;
+          set((s) => ({
+            ...(action === 'sanction' ? sanctionPatch(s, r.targetId, r.reason, s.meId!) : {}),
+            reports: s.reports.map((x) => (x.id === reportId ? { ...x, status: action === 'sanction' ? 'actioned' : 'dismissed', resolvedAt: now() } : x)),
+          }));
+          set((s) => ({ notifications: [notify(r.reporterId, 'Thanks for your report. Our team has reviewed it and taken action where needed.', '/safety', 'safety'), ...s.notifications] }));
+        },
+        sanctionUser: (userId, reason) => {
+          const target = get().users.find((u) => u.id === userId);
+          if (!isAdmin() || !target || target.role !== 'member') return;
+          set((s) => sanctionPatch(s, userId, clip(reason, 200).trim() || 'Community guidelines', s.meId!));
+        },
+        decideAppeal: (sanctionId, overturn, note) => {
+          if (!isAdmin()) return;
+          const sc = get().sanctions.find((x) => x.id === sanctionId);
+          if (!sc || sc.appeal?.status !== 'pending') return;
+          note = clip(note, 500).trim();
+          set((s) => ({
+            sanctions: s.sanctions.map((x) => (x.id === sanctionId ? { ...x, active: !overturn, appeal: { ...x.appeal!, status: overturn ? 'overturned' : 'upheld', note } } : x)),
+            notifications: [notify(sc.userId, overturn ? 'Your appeal was accepted. The {level} has been removed.' : 'Your appeal was reviewed and the {level} stays in place.', '/safety', 'safety', { level: sc.level }), ...s.notifications],
+          }));
+        },
+        savePartner: (p) => {
+          if (!isAdmin()) return { error: 'Not allowed' };
+          const x: Partner = { id: p.id || uid('p'), name: clip(p.name, 60).trim(), kind: clip(p.kind, 30).trim(), area: clip(p.area, 60).trim(), active: !!p.active };
+          if (x.name.length < 2) return { error: 'Please check the task details.' };
+          set((s) => ({ partners: s.partners.some((y) => y.id === x.id) ? s.partners.map((y) => (y.id === x.id ? x : y)) : [...s.partners, x] }));
+          return {};
+        },
+        saveCoupon: (c) => {
+          if (!isAdmin()) return { error: 'Not allowed' };
+          const x: Coupon = { id: c.id || uid('c'), partnerId: c.partnerId, title: clip(c.title, 80).trim(), cost: Math.round(c.cost), stock: Math.max(0, Math.round(c.stock)), validDays: Math.max(1, Math.min(365, Math.round(c.validDays))), active: !!c.active };
+          if (x.title.length < 3 || !get().partners.some((p) => p.id === x.partnerId) || !(x.cost >= 1 && x.cost <= 100000) || !Number.isFinite(x.stock)) return { error: 'Please check the task details.' };
+          set((s) => ({ coupons: s.coupons.some((y) => y.id === x.id) ? s.coupons.map((y) => (y.id === x.id ? x : y)) : [...s.coupons, x] }));
+          return {};
+        },
+        saveCharity: (c) => {
+          if (!isAdmin()) return { error: 'Not allowed' };
+          const x: Charity = { id: c.id || uid('ch'), name: clip(c.name, 80).trim(), regNo: clip(c.regNo, 40).trim(), about: clip(c.about, 300).trim(), active: !!c.active };
+          if (x.name.length < 2 || x.regNo.length < 3) return { error: 'A registered charity needs a name and registration number.' };
+          set((s) => ({ charities: s.charities.some((y) => y.id === x.id) ? s.charities.map((y) => (y.id === x.id ? x : y)) : [...s.charities, x] }));
+          return {};
+        },
+        saveAd: (a) => {
+          if (!isAdmin()) return { error: 'Not allowed' };
+          const url = safeUrl(String(a.url ?? '').trim());
+          if (a.url && !url) return { error: 'Links must start with https:// or #/' };
+          const x: Ad = { id: a.id || uid('ad'), title: clip(a.title, 60).trim(), text: clip(a.text, 160).trim(), cta: clip(a.cta, 24).trim(), url,
+            placement: (['feed', 'task', 'both'] as const).includes(a.placement) ? a.placement : 'feed', color: /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : '#E0F7FA',
+            active: !!a.active, impressions: a.impressions || 0, clicks: a.clicks || 0 };
+          if (x.title.length < 2) return { error: 'Please check the task details.' };
+          set((s) => ({ ads: s.ads.some((y) => y.id === x.id) ? s.ads.map((y) => (y.id === x.id ? x : y)) : [...s.ads, x] }));
+          return {};
+        },
+        adEvent: (id, kind) => set((s) => ({ ads: s.ads.map((a) => (a.id === id ? { ...a, [kind === 'click' ? 'clicks' : 'impressions']: a[kind === 'click' ? 'clicks' : 'impressions'] + 1 } : a)) })),
+
         markNotificationsRead: () => set((s) => ({ notifications: s.notifications.map((n) => (n.userId === s.meId ? { ...n, read: true } : n)) })),
 
         tick: () => {
@@ -435,6 +888,10 @@ export const useStore = create<Store>()(
           for (const task of s.tasks) {
             if (task.status === 'pending_review' && task.autoApproveAt && t >= task.autoApproveAt) {
               set((s) => settle(s, task, 100, 'No response within 48 hours. Escrow auto-released to the doer. ⏱️'));
+            }
+            if (task.status === 'in_progress' && task.cancelRequest && t >= task.cancelRequest.at + CANCEL_RESPONSE_HOURS * HOUR) {
+              const fee = task.cancelRequest.fee;
+              set((s) => distribute(s, task, fee, { commission: false, status: 'cancelled', escrow: 'split', reason: 'No reply within {h} hours. The cancellation fee of {fee} went to the doer and the rest was refunded.', rp: { h: CANCEL_RESPONSE_HOURS, fee: amt(fee, task.currency) }, doerLabel: 'Cancellation fee: {title}' }));
             }
           }
           for (const d of get().disputes) {
@@ -451,7 +908,7 @@ export const useStore = create<Store>()(
       };
     },
     {
-      name: 'egeza-v2',
+      name: 'egeza-v3',
       partialize: (s) => {
         const { now: _n, ...rest } = s as Store;
         void _n;
@@ -460,6 +917,18 @@ export const useStore = create<Store>()(
     },
   ),
 );
+
+/** A member's standing on the warning → suspension → ban ladder. */
+export function standing(sanctions: Sanction[], userId: string, now: number): { level: 'ok' | 'warning' | 'suspended' | 'banned'; sanction?: Sanction } {
+  const mine = sanctions.filter((x) => x.userId === userId && x.active);
+  const ban = mine.find((x) => x.level === 'ban');
+  if (ban) return { level: 'banned', sanction: ban };
+  const sus = mine.find((x) => x.level === 'suspension' && (x.until ?? 0) > now);
+  if (sus) return { level: 'suspended', sanction: sus };
+  const warn = mine.find((x) => x.level === 'warning' && now - x.createdAt < 90 * DAY);
+  if (warn) return { level: 'warning', sanction: warn };
+  return { level: 'ok' };
+}
 
 export const useMe = () => useStore((s) => s.users.find((u) => u.id === s.meId) ?? null);
 

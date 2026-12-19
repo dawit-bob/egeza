@@ -1,16 +1,28 @@
-import type { Message, Notification, Offer, Review, Task, Transaction, User, Dispute } from './types';
-import { HOUR } from './lib';
+import type { Message, Notification, Offer, Review, Task, Transaction, User, Dispute, Report, Sanction, PointsEntry, Partner, Coupon, Redemption, Charity, Ad, Trip, LiveShare } from './types';
+import { HOUR, faydaHash } from './lib';
 
 const D = 24 * HOUR;
 
 export function seed(now: number) {
-  const users: User[] = [
+  type Base = Omit<User, 'points' | 'fayda' | 'blocked' | 'places' | 'privacy' | 'trustedContact'>;
+  const base: Base[] = [
     { id: 'u_luna', name: 'Luna Solomon', avatarColor: '#00BCD4', bio: 'Busy professional in Bole. I post tasks so I can focus on what matters.', location: 'Bole, Addis Ababa', skills: ['Event planning'], role: 'member', verified: { phone: true, id: true }, joinedAt: now - 120 * D, wallet: 3500 },
     { id: 'u_abel', name: 'Abel Girma', avatarColor: '#FFC107', bio: 'Handyman and mover with 6 years of experience. Fast, careful and on time.', location: 'Kazanchis, Addis Ababa', skills: ['Handyman', 'Moving', 'Furniture assembly'], role: 'member', verified: { phone: true, id: true }, joinedAt: now - 300 * D, wallet: 1240 },
     { id: 'u_hanna', name: 'Hanna Bekele', avatarColor: '#7C4DFF', bio: 'Math & physics tutor, AAU graduate. I also help with laptops and phones.', location: 'Sarbet, Addis Ababa', skills: ['Tutoring', 'Tech help'], role: 'member', verified: { phone: true, id: true }, joinedAt: now - 90 * D, wallet: 860 },
     { id: 'u_yonas', name: 'Yonas Alemu', avatarColor: '#FF7043', bio: 'Café owner in Piassa.', location: 'Piassa, Addis Ababa', skills: [], role: 'member', verified: { phone: true, id: false }, joinedAt: now - 40 * D, wallet: 2000 },
     { id: 'u_support', name: 'Meron · Egeza Support', avatarColor: '#263238', bio: 'Egeza Human Support Specialist. I review Tier 3 disputes.', location: 'Egeza HQ', skills: [], role: 'support', verified: { phone: true, id: true }, joinedAt: now - 400 * D, wallet: 0 },
+    { id: 'u_admin', name: 'Selam · Egeza Admin', avatarColor: '#00838F', bio: 'Egeza operations: safety reports, appeals, partners, rewards and ads.', location: 'Egeza HQ', skills: [], role: 'admin', verified: { phone: true, id: true }, joinedAt: now - 400 * D, wallet: 0 },
   ];
+  const pts: Record<string, number> = { u_luna: 140, u_abel: 320, u_hanna: 210, u_yonas: 60 };
+  const users: User[] = base.map((u, i) => ({
+    ...u, verified: { ...u.verified, id: true },
+    points: pts[u.id] ?? 0,
+    fayda: { last4: String(1001 + i), hash: faydaHash(`10000000${1001 + i}`), verifiedAt: u.joinedAt },
+    blocked: [],
+    places: u.id === 'u_abel' ? [{ id: 'pl1', label: 'Sheger Fresh Market', area: 'Kazanchis', emoji: '🛒' }, { id: 'pl2', label: 'Gym', area: 'Bole', emoji: '💪' }] : [],
+    privacy: { savePlaces: u.id === 'u_abel', shareLocation: u.id === 'u_abel' || u.id === 'u_hanna' },
+    trustedContact: u.id === 'u_hanna' ? { name: 'Saba (sister)', phone: '+251911000111' } : null,
+  }));
 
   const t = (p: Partial<Task> & Pick<Task, 'id' | 'posterId' | 'title' | 'category' | 'budget'>): Task => ({
     description: '', location: 'Bole, Addis Ababa', remote: false, dueDate: now + 3 * D, status: 'open', escrow: 'held',
@@ -63,5 +75,40 @@ export function seed(now: number) {
   ];
 
   const disputes: Dispute[] = [];
-  return { users, tasks, offers, reviews, messages, notifications, transactions, disputes };
+
+  // ── v2 sample data (all businesses and charities below are fictional samples)
+  const partners: Partner[] = [
+    { id: 'p_sheger', name: 'Sheger Fresh Market', kind: 'Supermarket', area: 'Kazanchis', active: true },
+    { id: 'p_entoto', name: 'Entoto Spa & Wellness', kind: 'Spa', area: 'Bole', active: true },
+    { id: 'p_abay', name: 'Abay Coffee House', kind: 'Café', area: 'Piassa', active: true },
+  ];
+  const coupons: Coupon[] = [
+    { id: 'c1', partnerId: 'p_sheger', title: 'ETB 100 off groceries over ETB 1,000', cost: 100, stock: 50, validDays: 30, active: true },
+    { id: 'c2', partnerId: 'p_entoto', title: '20% off any massage', cost: 250, stock: 20, validDays: 60, active: true },
+    { id: 'c3', partnerId: 'p_abay', title: 'Free macchiato', cost: 40, stock: 200, validDays: 14, active: true },
+  ];
+  const charities: Charity[] = [
+    { id: 'ch1', name: 'Addis Children’s Reading Fund', regNo: 'CSO-0001-SAMPLE', about: 'Books and reading clubs for public schools.', active: true },
+    { id: 'ch2', name: 'Green Highlands Tree Trust', regNo: 'CSO-0002-SAMPLE', about: 'Plants seedlings around Addis Ababa.', active: true },
+  ];
+  const ads: Ad[] = [
+    { id: 'ad1', title: 'Sheger Fresh Market', text: 'Fresh produce daily in Kazanchis. Redeem your Egeza points here.', cta: 'See coupons', url: '#/rewards', placement: 'feed', color: '#E0F7FA', active: true, impressions: 0, clicks: 0 },
+    { id: 'ad2', title: 'Entoto Spa & Wellness', text: 'Treat yourself after a busy week. 20% off with points.', cta: 'Redeem', url: '#/rewards', placement: 'task', color: '#FFF8E1', active: true, impressions: 0, clicks: 0 },
+  ];
+  const trips: Trip[] = [
+    { id: 'trip1', userId: 'u_abel', destination: 'Sheger Fresh Market', area: 'Kazanchis', leavingAt: now + 2 * HOUR, note: 'Going shopping around 4pm, can pick up groceries for neighbours in Kazanchis/Bole.', createdAt: now - 20 * 60000, status: 'open' },
+  ];
+  const reports: Report[] = [
+    { id: 'rep1', reporterId: 'u_hanna', targetId: 'u_yonas', reason: 'Asked to pay outside Egeza', details: 'Suggested I skip the app and take cash directly for a tutoring task.', createdAt: now - 5 * HOUR, status: 'open' },
+  ];
+  const sanctions: Sanction[] = [];
+  const pointsLog: PointsEntry[] = [
+    { id: 'pe1', userId: 'u_abel', amount: 20, label: 'Completed “{title}”', params: { title: 'Pick up documents from Merkato and deliver' }, taskId: 'task_delivery', createdAt: now - 8 * D },
+    { id: 'pe2', userId: 'u_abel', amount: 10, label: '{stars}★ rating on “{title}”', params: { stars: 5, title: 'Pick up documents from Merkato and deliver' }, taskId: 'task_delivery', createdAt: now - 8 * D },
+    { id: 'pe3', userId: 'u_luna', amount: 5, label: 'Your task “{title}” was completed', params: { title: 'Pick up documents from Merkato and deliver' }, taskId: 'task_delivery', createdAt: now - 8 * D },
+  ];
+  const redemptions: Redemption[] = [];
+  const shares: LiveShare[] = [];
+  tasks.find((x) => x.id === 'task_delivery')!.pointsAwarded = true;
+  return { users, tasks, offers, reviews, messages, notifications, transactions, disputes, partners, coupons, charities, ads, trips, reports, sanctions, pointsLog, redemptions, shares };
 }

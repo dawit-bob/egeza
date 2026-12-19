@@ -11,6 +11,10 @@ import MyTasks from './pages/MyTasks';
 import { Chat, Inbox } from './pages/Chat';
 import DisputePage from './pages/Dispute';
 import { Account, Notifications, SupportDesk, UserProfile, Wallet } from './pages/Account';
+import { LiveView, SafetyCenter, VerifyFayda } from './pages/Safety';
+import Rewards from './pages/Rewards';
+import { TripDetail, Trips } from './pages/Trips';
+import Admin from './pages/Admin';
 import { isIOS, isNativeApp, isStandalone } from './pwa';
 import { useLang, useT } from './i18n';
 
@@ -29,12 +33,16 @@ function IOSInstallHint() {
 
 function Shell() {
   const meId = useStore((s) => s.meId);
+  const needsId = useStore((s) => { const u = s.users.find((x) => x.id === s.meId); return !!u && u.role === 'member' && !u.verified.id; });
   const tick = useStore((s) => s.tick);
   const { pathname } = useLocation();
   const lang = useLang((s) => s.lang);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { tick(); const i = setInterval(tick, 15000); return () => clearInterval(i); }, [tick]);
+  // The trusted-contact live page works without an account.
+  if (pathname.startsWith('/live/')) return <><Routes><Route path="/live/:token" element={<LiveView />} /></Routes><Toaster /></>;
   if (!meId) return <><Welcome /><Toaster /></>;
+  if (needsId) return <><VerifyFayda /><Toaster /></>;
   const showTabs = ['/', '/my', '/inbox', '/me'].includes(pathname);
   return (
     <>
@@ -52,6 +60,11 @@ function Shell() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/user/:id" element={<UserProfile />} />
         <Route path="/support" element={<SupportDesk />} />
+        <Route path="/safety" element={<SafetyCenter />} />
+        <Route path="/rewards" element={<Rewards />} />
+        <Route path="/trips" element={<Trips />} />
+        <Route path="/trips/:id" element={<TripDetail />} />
+        <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <TabBar hideOnMobile={!showTabs} />

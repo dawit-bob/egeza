@@ -4,7 +4,7 @@ import { Lock, Check, X, Bot, Users, Headset, Gavel } from 'lucide-react';
 import { useMe, useNow, useStore } from '../store';
 import { BackBar, Empty, toast } from '../components/ui';
 import { MessageList, Composer } from './Chat';
-import { HOUR, TIER1_HOURS, TIER2_HOURS, countdown, money } from '../lib';
+import { HOUR, TIER1_HOURS, TIER2_HOURS, countdown, amt } from '../lib';
 import { useT } from '../i18n';
 
 const CHECKLIST = [
@@ -39,7 +39,7 @@ export default function DisputePage() {
     { n: 2, label: t('Mediation'), icon: Users },
     { n: 3, label: t('Live support'), icon: Headset },
   ];
-  const split = (pct: number) => t('{a} to {doer} · {b} back to {poster}', { a: money((task.budget * pct) / 100), doer: doer.name.split(' ')[0], b: money((task.budget * (100 - pct)) / 100), poster: poster.name.split(' ')[0] });
+  const split = (pct: number) => t('{a} to {doer} · {b} back to {poster}', { a: amt((task.budget * pct) / 100, task.currency, t), doer: doer.name.split(' ')[0], b: amt((task.budget * (100 - pct)) / 100, task.currency, t), poster: poster.name.split(' ')[0] });
 
   return (
     <div className="page no-tabs" style={{ paddingBottom: d.tier >= 2 && !d.resolved ? 110 : 40 }}>
@@ -55,7 +55,7 @@ export default function DisputePage() {
       <div className={`escrow-banner ${d.resolved ? 'done' : 'locked'}`}>
         <div className="ico">{d.resolved ? <Check size={20} /> : <Lock size={20} />}</div>
         <div className="col" style={{ gap: 2 }}>
-          <b>{d.resolved ? t('Resolved') : t('{amount} locked in the Egeza vault', { amount: money(task.budget) })}</b>
+          <b>{d.resolved ? t('Resolved') : t('{amount} locked in the Egeza vault', { amount: amt(task.budget, task.currency, t) })}</b>
           <span className="small" style={{ opacity: .9 }}>{d.resolved ? split(d.resolved.doerPercent) : t('Neither party can withdraw until this is resolved.')}</span>
         </div>
       </div>

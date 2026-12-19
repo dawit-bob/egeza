@@ -101,3 +101,41 @@ export function monthYear(ts: number, lang = 'en') {
   if (lang === 'om') return `${OM_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   return d.toLocaleDateString(lang === 'am' ? 'am-ET' : 'en-GB', { month: 'short', year: 'numeric' });
 }
+
+// ── v2: points, cancellations, safety
+export const POINTS = {
+  doerComplete: 20, // doer finishes a paid (ETB) task, fully approved
+  posterComplete: 5, // poster's paid task completes
+  review5: 10, review4: 5, // good ratings received
+  minTaskEtb: 100, // tasks below this earn no points
+  dailyCap: 60, // max points earned per rolling 24h
+  pairLimit: 2, // max point-earning tasks between the same two people per 30 days
+  minDonation: 10,
+};
+export const CANCEL_FEE = { pct: 0.1, minEtb: 50, maxEtb: 300, minPts: 5 };
+export const NO_SHOW_MINUTES = 30;
+export const CANCEL_RESPONSE_HOURS = 12; // doer has this long to waive the fee; then it applies
+export const SUSPENSION_DAYS = 7;
+export const DAY = 24 * HOUR;
+
+export const cancelFee = (budget: number, currency: 'ETB' | 'PTS' = 'ETB') => {
+  if (currency === 'PTS') return Math.min(budget, Math.max(CANCEL_FEE.minPts, Math.round(budget * CANCEL_FEE.pct)));
+  return Math.min(budget, Math.max(CANCEL_FEE.minEtb, Math.min(CANCEL_FEE.maxEtb, Math.round(budget * CANCEL_FEE.pct))));
+};
+
+/** Format an amount in the task's currency (ETB or Egeza points). */
+export const amt = (n: number, currency: 'ETB' | 'PTS' = 'ETB', t: TFn = id) =>
+  currency === 'PTS' ? t('{n} pts', { n: Math.round(n).toLocaleString('en-US') }) : money(n);
+
+/** Prototype-only digest of a Fayda number so duplicates can be detected without storing it. */
+export function faydaHash(fan: string) {
+  let h = 5381;
+  for (const ch of 'egeza:' + fan) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+
+export const PLACE_EMOJI = ['🛒', '🏢', '🏠', '⛪', '🕌', '🏫', '🏥', '☕', '💪', '📍'];
+export const REPORT_REASONS = ['Fraud or scam', 'Harassment or abuse', 'Unsafe behaviour', 'Did not show up', 'Asked to pay outside Egeza', 'Inappropriate content', 'Other'];
+
+/** Only allow https links or in-app hash routes in ads (no javascript:, data:, etc.). */
+export const safeUrl = (u: string) => (/^https:\/\/[^\s"'<>]+$/i.test(u) || /^#\/[\w\-/]*$/.test(u) ? u : '');
