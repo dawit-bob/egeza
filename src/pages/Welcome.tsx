@@ -3,6 +3,7 @@ import { ShieldCheck, Sparkles, Wallet, ChevronRight } from 'lucide-react';
 import { useStore } from '../store';
 import { Avatar, Logo, Sheet, UserRating } from '../components/ui';
 import { CATEGORIES } from '../lib';
+import { isNativeApp } from '../pwa';
 
 export default function Welcome() {
   const users = useStore((s) => s.users);
@@ -43,6 +44,9 @@ export default function Welcome() {
       </div>
 
       <button className="btn primary block" onClick={() => setOpen(true)}>Create my account</button>
+      {/android/i.test(navigator.userAgent) && !isNativeApp() && (
+        <a className="btn accent block" href="./Egeza.apk" download>Download the Android app (APK)</a>
+      )}
 
       <div className="col" style={{ gap: 10 }}>
         <div className="section-title">Or try a demo account</div>
