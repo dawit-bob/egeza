@@ -244,6 +244,8 @@ export function SafetyCenter() {
         </>
       )}
 
+      <CareCheck />
+
       <div className="section-title">{t('Trusted contact')}</div>
       <div className="card col" style={{ gap: 8 }}>
         <span className="tiny muted">{t('Someone you trust who can follow your live tasks.')}</span>
@@ -281,5 +283,37 @@ export function SafetyCenter() {
         <button className="btn primary block" onClick={() => { const r = s.addPlace(pl.label, pl.area, pl.emoji); if (r.error) return toast(t(r.error)); setPl({ label: '', area: '', emoji: '🛒' }); setPlaceOpen(false); }}>{t('Save')}</button>
       </Sheet>
     </div>
+  );
+}
+
+/** Extra verification needed before offering childcare or pet care. */
+function CareCheck() {
+  const me = useMe()!;
+  const s = useStore();
+  const t = useT();
+  const [refs, setRefs] = useState([{ name: '', phone: '' }, { name: '', phone: '' }]);
+  const [clearance, setClearance] = useState('');
+  if (me.role !== 'member') return null;
+  const cc = me.careCheck;
+  return (
+    <>
+      <div className="section-title" id="care">{t('Childcare and pet care verification')}</div>
+      <div className="card col" style={{ gap: 8 }}>
+        {cc?.status === 'verified' ? <div className="row bold" style={{ gap: 6, color: 'var(--primary-dark)' }}><ShieldCheck size={16} /> {t('Verified for childcare and pet care')}</div>
+          : cc?.status === 'pending' ? <div className="note small">{t('Submitted. Egeza is calling your references and checking your certificate. This usually takes 2 to 3 days.')}</div>
+          : <>
+            <span className="small">{t('To offer help with children or pets you need two references and a police clearance certificate. Egeza checks them before you can make offers in this category.')}</span>
+            {cc?.status === 'rejected' && <div className="note small">{t('Your last application was not approved. You can apply again with different references.')}</div>}
+            {refs.map((r, i) => (
+              <div key={i} className="form-grid">
+                <input className="input" maxLength={60} value={r.name} onChange={(e) => setRefs(refs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder={t('Reference {n} name', { n: i + 1 })} aria-label={t('Reference {n} name', { n: i + 1 })} />
+                <input className="input" inputMode="tel" maxLength={16} value={r.phone} onChange={(e) => setRefs(refs.map((x, j) => (j === i ? { ...x, phone: e.target.value } : x)))} placeholder="+2519…" aria-label={t('Phone number')} />
+              </div>
+            ))}
+            <input className="input" maxLength={30} value={clearance} onChange={(e) => setClearance(e.target.value)} placeholder={t('Police clearance certificate number')} aria-label={t('Police clearance certificate number')} />
+            <button className="btn primary" onClick={() => { const r = s.applyCareCheck(refs, clearance); if (r.error) return toast(t(r.error)); toast(t('Submitted for review')); }}>{t('Apply for verification')}</button>
+          </>}
+      </div>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, Search, ArrowRight, Star, Route, Plus, Car, Gift, Users, SlidersHorizontal } from 'lucide-react';
-import { useMe, useStore } from '../store';
+import { useMe, useNow, useStore } from '../store';
 import { AdBanner, DownloadApk, Empty, LangPicker, Logo, StandingBanner, TaskCard } from '../components/ui';
 import { CATEGORIES, money } from '../lib';
 import { useT } from '../i18n';
@@ -34,7 +34,7 @@ export default function Explore() {
     if (mode === 'remote') l = l.filter((x) => x.remote);
     if (mode === 'near') l = l.filter((x) => !x.remote && areas.some((a) => x.location.toLowerCase().includes(a)));
     if (q.trim()) { const s = q.toLowerCase(); l = l.filter((x) => (x.title + ' ' + x.description + ' ' + x.location).toLowerCase().includes(s)); }
-    return [...l].sort((a, b) => (sort === 'price' ? b.budget - a.budget : sort === 'due' ? a.dueDate - b.dueDate : b.createdAt - a.createdAt));
+    return [...l].sort((a, b) => (Number(!!b.urgent) - Number(!!a.urgent)) || (sort === 'price' ? b.budget - a.budget : sort === 'due' ? a.dueDate - b.dueDate : b.createdAt - a.createdAt));
   }, [tasks, catId, type, mode, q, sort, areas, hidden, myGroups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toRate = tasks.filter((x) => x.status === 'completed' && x.doerId && (x.posterId === me.id || x.doerId === me.id) && !x.reviewedBy.includes(me.id));
@@ -50,6 +50,19 @@ export default function Explore() {
     { to: '/trips', icon: <Car size={22} />, label: t('Heading my way'), sub: openTrips ? t('{n} going now', { n: openTrips }) : t('Pickups and drop-offs'), bg: 'var(--primary-soft)' },
     { to: '/board', icon: <Gift size={22} />, label: t('Give and borrow'), sub: freeItems ? t('{n} free items', { n: freeItems }) : t('Clothes, tools, baby items'), bg: '#FDE8EF' },
     { to: '/groups', icon: <Users size={22} />, label: t('My neighborhood'), sub: myGroups.length === 1 ? (groups.find((g) => g.id === myGroups[0])?.name ?? '') : myGroups.length ? t('{n} groups', { n: myGroups.length }) : t('Join your building'), bg: '#EDE7F6' },
+  ];
+
+  const now = useNow();
+  const rides = useStore((s) => s.rides);
+  const meetups = useStore((s) => s.meetups);
+  const events = useStore((s) => s.events);
+  const more = [
+    { to: '/rides', e: '🚗', label: t('Rides'), n: rides.filter((r) => r.status === 'open' && r.departAt > now && r.driverId !== me.id && !hidden.has(r.driverId) && (!r.groupId || myGroups.includes(r.groupId))).length },
+    { to: '/buddies', e: '🚶', label: t('Companions'), n: meetups.filter((m) => m.status === 'open' && m.at > now && m.hostId !== me.id && !hidden.has(m.hostId) && (!m.groupId || myGroups.includes(m.groupId))).length },
+    { to: '/community?tab=events', e: '📅', label: t('Events'), n: events.filter((e) => e.status === 'upcoming' && !hidden.has(e.organizerId) && (!e.groupId || myGroups.includes(e.groupId))).length },
+    { to: '/community?tab=awards', e: '🏆', label: t('Kindness Awards'), n: 0 },
+    { to: '/community?tab=challenges', e: '🎯', label: t('Challenges'), n: 0 },
+    { to: '/invite', e: '💌', label: t('Invite friends'), n: 0 },
   ];
 
   return (
@@ -86,6 +99,13 @@ export default function Explore() {
               <b>{x.label}</b>
               <span className="tiny muted">{x.sub}</span>
             </Link>
+          ))}
+        </div>
+      )}
+      {member && (
+        <div className="mini-row">
+          {more.map((x) => (
+            <Link key={x.to} to={x.to} className="mini"><span>{x.e}</span><b>{x.label}</b>{x.n ? <span className="mini-n">{x.n}</span> : null}</Link>
           ))}
         </div>
       )}

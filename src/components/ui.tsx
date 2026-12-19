@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Home, ClipboardList, Plus, MessageCircle, User as UserIcon, Star, MapPin, Clock, ShieldCheck, Wifi } from 'lucide-react';
 import type { Task, User } from '../types';
 import { useStore, ratingOf, useNow } from '../store';
-import { ago, cat, amt, dateLabel, MIN_REVIEWS, SOS_NUMBERS } from '../lib';
+import { ago, cat, amt, dateLabel, ymd, MIN_REVIEWS, SOS_NUMBERS } from '../lib';
 import { LANGS, useLang, useT } from '../i18n';
 import { LOGO_DOTS, LOGO_PATHS, LOGO_RATIO, LOGO_VIEWBOX } from '../logo';
 import { Globe } from 'lucide-react';
@@ -71,10 +71,11 @@ export function TaskCard({ task }: { task: Task }) {
   const c = cat(task.category);
   const t = useT();
   return (
-    <Link to={`/task/${task.id}`} className="card task-card fade-in">
+    <Link to={`/task/${task.id}`} className={`card task-card fade-in ${task.urgent && task.status === 'open' ? 'urgent' : ''}`}>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="cat-emoji">{c.emoji}</div>
         <div className="grow col" style={{ gap: 4 }}>
+          {task.urgent && task.status === 'open' && <span className="urgent-badge" style={{ alignSelf: 'flex-start' }}>🚨 {t('Urgent')}</span>}
           <h3 style={{ lineHeight: 1.25 }}>{task.title}</h3>
           <div className="row small muted" style={{ gap: 12, flexWrap: 'wrap' }}>
             <span className="row" style={{ gap: 4 }}>{task.remote ? <Wifi size={13} /> : <MapPin size={13} />}{task.remote ? t('Remote') : task.location.split(',')[0]}</span>
@@ -268,7 +269,7 @@ export function DownloadApk({ compact = false, banner = false }: { compact?: boo
   if (banner) return (
     <a className="apk-strip" href={APK_URL} download="Egeza.apk" rel="noopener">
       <Smartphone size={18} />
-      <span className="grow"><b>{t('Get the Egeza Android app')}</b> <span className="tiny">· {t('about {mb} MB', { mb: 2.1 })}</span></span>
+      <span className="grow"><b>{t('Get the Egeza Android app')}</b> <span className="tiny">· {t('about {mb} MB', { mb: 2.2 })}</span></span>
       <span className="pill"><Download size={14} /> {t('Download')}</span>
     </a>
   );
@@ -277,7 +278,7 @@ export function DownloadApk({ compact = false, banner = false }: { compact?: boo
       <a className={`btn accent block ${compact ? 'sm' : ''}`} href={APK_URL} download="Egeza.apk" rel="noopener">
         <Download size={18} /> {t('Download the Android app (APK)')}
       </a>
-      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '3.0', mb: 2.1 })}</span>
+      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '4.0', mb: 2.2 })}</span>
       {isIOS() && <span className="tiny muted center"><Smartphone size={12} /> {t('On iPhone, use the web app: tap Share, then Add to Home Screen.')}</span>}
     </div>
   );
@@ -327,7 +328,7 @@ export function SosButton({ taskId, block = false }: { taskId?: string; block?: 
 }
 
 /** Kindness badges earned from real activity. */
-export function kindnessBadges(s: { tasks: Task[]; reviews: { toId: string; fromId: string; taskId: string; stars: number; kind?: string }[]; pointsLog: { userId: string; label: string }[]; items: { userId: string; status: string; reservedFor?: string }[] }, u: User) {
+export function kindnessBadges(s: { tasks: Task[]; reviews: { toId: string; fromId: string; taskId: string; stars: number; kind?: string }[]; pointsLog: { userId: string; label: string }[]; items: { userId: string; status: string; reservedFor?: string }[]; awards?: { userId: string }[]; events?: { organizerId: string; status: string; attendees: { userId: string; attended?: boolean }[] }[]; rides?: { driverId: string; status: string; currency: string }[] }, u: User) {
   const done = s.tasks.filter((x) => x.doerId === u.id && x.status === 'completed');
   const rv0 = s.reviews.filter((x) => x.toId === u.id && x.kind !== 'penalty');
   // Everyone who rated this person worked with them, plus people they did tasks for or gave items to.
@@ -340,6 +341,10 @@ export function kindnessBadges(s: { tasks: Task[]; reviews: { toId: string; from
   const avg = rv.length ? rv.reduce((a, x) => a + x.stars, 0) / rv.length : 0;
   const badges: [string, string][] = [];
   if (u.verified.id) badges.push(['🪪', 'Verified neighbor']);
+  if (s.awards?.some((a) => a.userId === u.id)) badges.push(['🏆', 'Kindness Award winner']);
+  if (u.careCheck?.status === 'verified') badges.push(['🧸', 'Care verified']);
+  if (s.events?.some((e) => e.status === 'done' && (e.organizerId === u.id || e.attendees.some((a) => a.userId === u.id && a.attended)))) badges.push(['🧹', 'Community builder']);
+  if (s.rides?.some((r) => r.driverId === u.id && r.status === 'done' && r.currency === 'FREE')) badges.push(['🚗', 'Ride sharer']);
   if (favors >= 1) badges.push(['💛', 'Kind heart']);
   if (helped >= 3) badges.push(['🤝', 'Good neighbor']);
   if (helped >= 10) badges.push(['🦸', 'Super helper']);
@@ -347,4 +352,43 @@ export function kindnessBadges(s: { tasks: Task[]; reviews: { toId: string; from
   if (donated) badges.push(['🌱', 'Charity champion']);
   if (rv.length >= MIN_REVIEWS && avg >= 4.8) badges.push(['⭐', 'Five-star neighbor']);
   return { helped, badges, tasksDone };
+}
+
+/** Date and time inputs. Use whenTs() to turn the value into app time. */
+export type When = { date: string; time: string };
+export const defaultWhen = (days = 1, time = '08:00'): When => ({ date: ymd(new Date(Date.now() + days * 86400000)), time });
+export const whenTs = (w: When, clockOffset: number) => new Date(`${w.date}T${w.time || '08:00'}:00`).getTime() + clockOffset;
+export function WhenFields({ value, onChange }: { value: When; onChange: (w: When) => void }) {
+  const t = useT();
+  return (
+    <div className="form-grid">
+      <div className="field"><label>{t('Date')}</label><input className="input" type="date" value={value.date} min={ymd(new Date())} onChange={(e) => onChange({ ...value, date: e.target.value })} /></div>
+      <div className="field"><label>{t('Time')}</label><input className="input" type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} /></div>
+    </div>
+  );
+}
+
+/** Group picker for members of verified groups. */
+export function GroupSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
+  const t = useT();
+  const meId = useStore((s) => s.meId);
+  const groups = useStore((s) => s.groups);
+  const mine = groups.filter((g) => g.members.some((m) => m.userId === meId && m.status === 'verified'));
+  if (!mine.length) return null;
+  return <div className="field"><label>{label ?? t('Who can see it')}</label><select className="input" value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('Everyone nearby')}</option>{mine.map((g) => <option key={g.id} value={g.id}>{t('Only {group}', { group: g.name })}</option>)}</select></div>;
+}
+
+/** Can the signed-in member see something limited to a group, posted by ownerId? */
+export function useCanSee() {
+  const meId = useStore((s) => s.meId);
+  const users = useStore((s) => s.users);
+  const groups = useStore((s) => s.groups);
+  return (ownerId: string, groupId?: string) => {
+    const me = users.find((u) => u.id === meId);
+    if (!me) return false;
+    if (ownerId === me.id || me.role !== 'member') return true;
+    const o = users.find((u) => u.id === ownerId);
+    if (!o || me.blocked.includes(o.id) || o.blocked.includes(me.id)) return false;
+    return !groupId || !!groups.find((g) => g.id === groupId)?.members.some((m) => m.userId === me.id && m.status === 'verified');
+  };
 }

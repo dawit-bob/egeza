@@ -21,6 +21,10 @@ export interface User {
   privacy: { savePlaces: boolean; shareLocation: boolean };
   trustedContact?: { name: string; phone: string } | null;
   notify?: { push: boolean; sms: boolean; kinds: string[] };
+  inviteCode?: string; // share to invite friends
+  invitedBy?: string; // user id of the inviter
+  inviteRewarded?: boolean;
+  careCheck?: { status: 'pending' | 'verified' | 'rejected'; refs: { name: string; phone: string }[]; clearance: string; at: number; decidedAt?: number } | null;
 }
 
 export interface Place { id: string; label: string; area: string; emoji: string }
@@ -74,6 +78,7 @@ export interface Task {
   tripId?: string; // request made on someone's "heading my way" trip
   tripKind?: 'pickup' | 'dropoff';
   groupId?: string; // visible only to members of this group
+  urgent?: boolean; // urgent-request mode: highlighted and sent to nearby neighbours
   pointsAwarded?: boolean;
   createdAt: number;
   acceptedAt?: number;
@@ -190,5 +195,32 @@ export interface BoardItem {
   photo?: string; groupId?: string; createdAt: number;
   status: 'available' | 'reserved' | 'done';
   requests: { userId: string; message: string; at: number }[];
-  reservedFor?: string; returnBy?: number; returned?: boolean; pointsAwarded?: boolean;
+  reservedFor?: string; returnBy?: number; returned?: boolean; pointsAwarded?: boolean; doneAt?: number;
+}
+
+/** Ride sharing / carpool: a driver offers seats and riders book them. */
+export interface Ride {
+  id: string; driverId: string; from: string; to: string; departAt: number; seats: number;
+  price: number; currency: Currency; // per seat; FREE = no charge
+  repeat: number[]; // carpool weekdays (0 = Sunday); empty = one trip
+  note: string; groupId?: string; createdAt: number;
+  status: 'open' | 'done' | 'cancelled';
+  bookings: { id: string; userId: string; seats: number; method: string; paid: number; status: 'pending' | 'confirmed' | 'declined' | 'cancelled' | 'completed'; at: number }[];
+}
+/** Companions: walking, workout and study buddies. */
+export interface Meetup {
+  id: string; hostId: string; activity: 'walk' | 'workout' | 'study' | 'other'; title: string; place: string; at: number;
+  spots: number; note: string; groupId?: string; createdAt: number; status: 'open' | 'cancelled' | 'done';
+  joiners: { userId: string; status: 'pending' | 'approved' | 'declined'; at: number }[];
+}
+export interface Nomination { id: string; month: string; fromId: string; toId: string; reason: string; at: number }
+export interface Award { month: string; userId: string; points: number; at: number; citation: string }
+export interface Challenge {
+  id: string; title: string; about: string; partnerId?: string; metric: 'favors' | 'items' | 'events' | 'rides';
+  target: number; reward: number; startAt: number; endAt: number; active: boolean; joined: string[]; claimed: string[];
+}
+export interface CommunityEvent {
+  id: string; organizerId: string; kind: 'cleanup' | 'donation' | 'other'; title: string; about: string; place: string; at: number;
+  groupId?: string; capacity: number; createdAt: number; status: 'upcoming' | 'done' | 'cancelled';
+  attendees: { userId: string; attended?: boolean; at: number }[];
 }

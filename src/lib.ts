@@ -120,7 +120,21 @@ export const POINTS = {
   minDonation: 10,
   favorDone: 10, // doer completes a free favor
   itemGiven: 5, // giving away or lending an item on the board
+  rideShared: 10, // driver gives a free ride (per rider)
+  eventAttend: 15, // attended a community event (confirmed by the organiser)
+  eventHost: 20, // organised an event that at least 3 people attended
+  invite: 50, // inviter and invitee, once the invitee is verified and finishes a first task
+  inviteMonthly: 10, // max rewarded invites per inviter per 30 days
+  award: 200, // monthly Kindness Award winner
 };
+export const URGENT_PER_WEEK = 3;
+export const URGENT_HOURS = 6; // urgent requests must be due within this many hours
+export const ACTIVITIES = [{ id: 'walk', label: 'Walk', emoji: '🚶' }, { id: 'workout', label: 'Workout', emoji: '💪' }, { id: 'study', label: 'Study', emoji: '📚' }, { id: 'other', label: 'Other', emoji: '✨' }] as const;
+export const EVENT_KINDS = [{ id: 'cleanup', label: 'Clean-up', emoji: '🧹' }, { id: 'donation', label: 'Donation drive', emoji: '📦' }, { id: 'other', label: 'Get-together', emoji: '🎉' }] as const;
+export const CHALLENGE_METRICS = { favors: 'Free favors done', items: 'Items given or lent', events: 'Events attended', rides: 'Free rides given' } as const;
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const monthKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+export const inviteCodeFor = (id: string) => 'EGZ-' + id.replace(/^u_?/, '').replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase();
 export const MIN_REVIEWS = 3; // show "New" until a user has this many reviews
 export const SOS_NUMBERS = [{ n: '991', label: 'Police' }, { n: '907', label: 'Ambulance' }, { n: '939', label: 'Fire' }];
 export const ITEM_KINDS = ['Clothes', 'Tools', 'Baby items', 'Books', 'Kitchen', 'Furniture', 'Other'];
@@ -155,3 +169,7 @@ export const safeUrl = (u: string) => (/^https:\/\/[^\s"'<>]+$/i.test(u) || /^#\
 
 export const NOTIFY_KINDS = ['task', 'offer', 'escrow', 'message', 'dispute', 'review', 'safety', 'points', 'community'];
 export const CATEGORIES_IDS = CATEGORIES.map((c) => c.id);
+
+export const hhmm = (ts: number) => new Date(ts).toTimeString().slice(0, 5);
+export const whenLabel = (ts: number, lang = 'en') => `${dateLabel(ts, lang)} · ${hhmm(ts)}`;
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

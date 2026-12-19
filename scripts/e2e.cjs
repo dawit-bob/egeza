@@ -107,6 +107,32 @@ require('fs').mkdirSync(OUT, { recursive: true });
   await p.goto(BASE + '#/notifications'); await p.locator('.topbar .icon-btn').nth(1).click(); await shot('51-notify-settings'); await overflow('notify');
   await p.keyboard.press('Escape'); await p.goto(BASE + '#/safety'); await p.locator('.btn.sos').first().click(); await p.waitForTimeout(200); await shot('52-sos'); if (!(await p.locator('.sheet a[href="tel:991"]').count())) errs.push('SOS sheet missing');
   await p.goto(BASE + '#/user/u_hanna'); await shot('53-profile-badges'); if (!(await p.locator('.kb').count())) errs.push('kindness badges missing');
+  // v4: rides, companions, events, awards, care verification, urgent, invite
+  await sw('u_luna'); await p.goto(BASE + '#/rides'); await shot('60-rides'); await overflow('rides');
+  await p.goto(BASE + '#/rides/ride1'); await p.locator('.sticky-actions .btn.primary').click(); await p.locator('.sheet .btn.primary.block').click(); await p.waitForTimeout(200);
+  await sw('u_abel'); await p.goto(BASE + '#/rides/ride1'); await shot('61-ride-driver'); await p.locator('.card .btn.primary.sm').first().click(); await p.waitForTimeout(200);
+  if ((await p.evaluate(() => JSON.parse(localStorage['egeza-v3']).state.rides.find((r) => r.id === 'ride1').bookings[0]?.status)) !== 'confirmed') errs.push('ride booking flow failed');
+  await p.fill('.composer input.input', 'I will wait at the Kazanchis roundabout'); await p.keyboard.press('Enter'); await shot('62-ride-chat'); await overflow('ride');
+  await p.goto(BASE + '#/rides'); await p.locator('.topbar .icon-btn').nth(1).click(); await p.fill('.sheet input >> nth=1', 'Merkato'); await shot('63-offer-ride'); await overflow('offer-ride'); await p.locator('.sheet .btn.primary.block').click(); await p.waitForTimeout(300);
+  await p.goto(BASE + '#/buddies'); await shot('64-buddies'); await overflow('buddies');
+  await p.goto(BASE + '#/buddies/mu1'); await p.locator('.sticky-actions .btn.primary').click(); await p.waitForTimeout(200);
+  await sw('u_luna'); await p.goto(BASE + '#/buddies/mu1'); await p.locator('.card .btn.primary.sm').first().click(); await p.waitForTimeout(200); await shot('65-buddy-host'); await overflow('buddy');
+  if ((await p.evaluate(() => JSON.parse(localStorage['egeza-v3']).state.meetups.find((m) => m.id === 'mu1').joiners.find((j) => j.userId === 'u_abel')?.status)) !== 'approved') errs.push('companion flow failed');
+  await p.goto(BASE + '#/community?tab=events'); await shot('66-events'); await overflow('events');
+  await p.goto(BASE + '#/events/ev2'); await p.locator('.sticky-actions .btn.primary').click(); await p.waitForTimeout(200); await shot('67-event'); await overflow('event');
+  await p.goto(BASE + '#/community?tab=awards'); await shot('68-awards'); await overflow('awards');
+  await p.locator('.btn.primary').filter({ hasText: '🏆' }).click(); await p.locator('.sheet select').selectOption('u_yonas'); await p.fill('.sheet textarea', 'Brought bread to our building during the holiday'); await p.locator('.sheet .btn.primary.block').click(); await p.waitForTimeout(200);
+  await p.goto(BASE + '#/community?tab=challenges'); await p.locator('.card .btn.primary.sm').first().click(); await shot('69-challenges'); await overflow('challenges');
+  await p.goto(BASE + '#/invite'); await shot('70-invite'); await overflow('invite');
+  await p.goto(BASE + '#/post'); await p.waitForTimeout(300); await p.locator('.option').nth(6).click(); await p.fill('input.input', 'Need help carrying groceries now');
+  await p.locator('.sticky-actions .btn.primary').click(); await p.locator('.option').filter({ hasText: '🚨' }).click(); await shot('71-urgent'); await overflow('urgent');
+  await p.locator('.sticky-actions .btn.primary').click(); await p.locator('.option').nth(2).click(); await p.locator('.sticky-actions .btn.primary').click(); await p.waitForTimeout(500);
+  if (!(await p.evaluate(() => JSON.parse(localStorage['egeza-v3']).state.tasks.some((t) => t.urgent && t.title === 'Need help carrying groceries now')))) errs.push('urgent post failed');
+  await sw('u_yonas'); await p.goto(BASE + '#/safety'); await p.fill('.card input >> nth=0', 'Almaz T'); await p.fill('.card input >> nth=1', '+251911555666'); await p.fill('.card input >> nth=2', 'Kebede M'); await p.fill('.card input >> nth=3', '+251922777888'); await p.fill('.card input >> nth=4', 'AAPC-2026-9911');
+  await p.locator('.btn.primary').filter({ hasText: /Apply|አመልክት|iyyadhu/ }).click(); await p.waitForTimeout(200); await shot('72-care-applied');
+  await sw('u_admin'); await p.goto(BASE + '#/admin'); for (const n of ['Care', 'Awards', 'Challenges', 'Events']) { await p.locator('.admin-tabs .chip').filter({ hasText: new RegExp({ Care: 'Care|እንክብካቤ|kunuunsa', Awards: 'Awards|ሽልማቶች|Badhaasa', Challenges: 'Challenges|ውድድሮች|Dorgommii', Events: 'Events|ዝግጅቶች|Sagantaalee' }[n]) }).first().click(); await shot('73-admin-' + n); await overflow('admin-' + n); }
+  await p.locator('.admin-tabs .chip').filter({ hasText: /Care|እንክብካቤ|kunuunsa/ }).first().click(); await p.locator('.card .btn.primary.sm').first().click(); await p.waitForTimeout(200);
+  if ((await p.evaluate(() => JSON.parse(localStorage['egeza-v3']).state.users.find((u) => u.id === 'u_yonas').careCheck?.status)) !== 'verified') errs.push('care verification flow failed');
   // New member must verify with Fayda before using the app
   await p.evaluate(() => { const s = JSON.parse(localStorage['egeza-v3']); s.state.meId = null; localStorage['egeza-v3'] = JSON.stringify(s); }); await p.goto(BASE); await p.reload(); await p.waitForTimeout(300);
   await p.locator('.welcome .btn.primary.block').first().click(); await p.fill('.sheet input >> nth=0', 'Test Person'); await p.locator('.sheet .btn.primary').click(); await p.waitForTimeout(300);

@@ -1,5 +1,5 @@
-import type { Message, Notification, Offer, Review, Task, Transaction, User, Dispute, Report, Sanction, PointsEntry, Partner, Coupon, Redemption, Charity, Ad, Trip, LiveShare, Group, BoardItem } from './types';
-import { HOUR, faydaHash, NOTIFY_KINDS } from './lib';
+import type { Message, Notification, Offer, Review, Task, Transaction, User, Dispute, Report, Sanction, PointsEntry, Partner, Coupon, Redemption, Charity, Ad, Trip, LiveShare, Group, BoardItem, Ride, Meetup, Nomination, Award, Challenge, CommunityEvent } from './types';
+import { HOUR, faydaHash, NOTIFY_KINDS, inviteCodeFor, monthKey } from './lib';
 
 const D = 24 * HOUR;
 
@@ -23,6 +23,8 @@ export function seed(now: number) {
     privacy: { savePlaces: u.id === 'u_abel', shareLocation: u.id === 'u_abel' || u.id === 'u_hanna' },
     trustedContact: u.id === 'u_hanna' ? { name: 'Saba (sister)', phone: '+251911000111' } : null,
     notify: { push: false, sms: true, kinds: NOTIFY_KINDS },
+    inviteCode: inviteCodeFor(u.id),
+    careCheck: u.id === 'u_hanna' ? { status: 'verified' as const, refs: [{ name: 'Tigist A.', phone: '+251911223344' }, { name: 'Dawit K.', phone: '+251922334455' }], clearance: 'AAPC-2026-4471', at: now - 30 * D, decidedAt: now - 28 * D } : null,
   }));
 
   const t = (p: Partial<Task> & Pick<Task, 'id' | 'posterId' | 'title' | 'category' | 'budget'>): Task => ({
@@ -128,6 +130,32 @@ export function seed(now: number) {
     { id: 'it2', userId: 'u_abel', kind: 'lend', title: 'Electric drill with bits', description: 'Can lend for a weekend. Please return clean.', category: 'Tools', area: 'Kazanchis', createdAt: now - 26 * HOUR, status: 'available', requests: [] },
     { id: 'it3', userId: 'u_luna', kind: 'give', title: 'Baby stroller', description: 'Good condition, my daughter outgrew it.', category: 'Baby items', area: 'Bole Atlas', groupId: 'g_atlas', createdAt: now - 2 * D, status: 'available', requests: [] },
   ];
+  // Departure times at a clean hour
+  const at = (days: number, hour: number) => { const d = new Date(now + days * D); d.setHours(hour, 0, 0, 0); return d.getTime(); };
+  const rides: Ride[] = [
+    { id: 'ride1', driverId: 'u_abel', from: 'Kazanchis', to: 'Bole Airport', departAt: at(1, 8), seats: 3, price: 60, currency: 'ETB', repeat: [], note: 'Small car, room for one suitcase each.', createdAt: now - 3 * HOUR, status: 'open', bookings: [] },
+    { id: 'ride2', driverId: 'u_hanna', from: 'Sarbet', to: 'AAU 4 Kilo campus', departAt: at(1, 7), seats: 2, price: 0, currency: 'FREE', repeat: [1, 2, 3, 4, 5], note: 'I drive to campus every weekday. Students welcome.', createdAt: now - 2 * D, status: 'open', bookings: [] },
+  ];
+  const meetups: Meetup[] = [
+    { id: 'mu1', hostId: 'u_luna', activity: 'walk', title: 'Morning walk around Bole Atlas', place: 'Edna Mall entrance', at: at(1, 6), spots: 4, note: 'Easy pace, about 45 minutes.', createdAt: now - 5 * HOUR, status: 'open', joiners: [{ userId: 'u_hanna', status: 'approved', at: now - 4 * HOUR }] },
+    { id: 'mu2', hostId: 'u_hanna', activity: 'study', title: 'Grade 12 math study group', place: 'Kennedy Library, AAU', at: at(2, 15), spots: 5, note: 'Bring past exam papers.', createdAt: now - 1 * D, status: 'open', joiners: [] },
+  ];
+  const month = monthKey(now);
+  const prev = monthKey(new Date(new Date(now).getFullYear(), new Date(now).getMonth() - 1, 15).getTime());
+  const nominations: Nomination[] = [
+    { id: 'nm1', month, fromId: 'u_yonas', toId: 'u_hanna', reason: 'Tutors my nephew and never misses a session, even in the rain.', at: now - 2 * D },
+    { id: 'nm2', month, fromId: 'u_hanna', toId: 'u_abel', reason: 'Carried a neighbour’s fridge up four floors and refused extra pay.', at: now - 1 * D },
+    { id: 'nm3', month: prev, fromId: 'u_luna', toId: 'u_abel', reason: 'Always the first to help in our neighbourhood.', at: now - 35 * D },
+  ];
+  const awards: Award[] = [{ month: prev, userId: 'u_abel', points: 200, at: now - 20 * D, citation: 'Always the first to help in Kazanchis.' }];
+  const challenges: Challenge[] = [
+    { id: 'ch1', title: '3 free favors this month', about: 'Help three neighbours for free and Sheger Fresh Market adds 100 points.', partnerId: 'p_sheger', metric: 'favors', target: 3, reward: 100, startAt: now - 5 * D, endAt: now + 25 * D, active: true, joined: ['u_abel'], claimed: [] },
+    { id: 'ch2', title: 'Declutter for good', about: 'Give away or lend 2 items on the board.', partnerId: 'p_abay', metric: 'items', target: 2, reward: 60, startAt: now - 5 * D, endAt: now + 25 * D, active: true, joined: [], claimed: [] },
+  ];
+  const events: CommunityEvent[] = [
+    { id: 'ev1', organizerId: 'u_luna', kind: 'cleanup', title: 'Block C courtyard clean-up', about: 'Gloves and bags provided. Tea afterwards!', place: 'Bole Atlas, Block C courtyard', at: at(3, 9), groupId: 'g_atlas', capacity: 20, createdAt: now - 1 * D, status: 'upcoming', attendees: [{ userId: 'u_luna', at: now - 1 * D }, { userId: 'u_hanna', at: now - 20 * HOUR }] },
+    { id: 'ev2', organizerId: 'u_hanna', kind: 'donation', title: 'School supplies donation drive', about: 'Bring notebooks, pens and bags for students in Sarbet.', place: 'Sarbet community hall', at: at(6, 14), capacity: 50, createdAt: now - 2 * D, status: 'upcoming', attendees: [{ userId: 'u_hanna', at: now - 2 * D }] },
+  ];
   tasks.find((x) => x.id === 'task_delivery')!.pointsAwarded = true;
-  return { users, tasks, offers, reviews, messages, notifications, transactions, disputes, partners, coupons, charities, ads, trips, reports, sanctions, pointsLog, redemptions, shares, groups, items };
+  return { rides, meetups, nominations, awards, challenges, events, users, tasks, offers, reviews, messages, notifications, transactions, disputes, partners, coupons, charities, ads, trips, reports, sanctions, pointsLog, redemptions, shares, groups, items };
 }

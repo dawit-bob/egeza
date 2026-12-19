@@ -219,5 +219,61 @@ ok(S().reports.length === rep0 + 1 && S().notifications.some((n) => n.userId ===
 ok(!!S().adjustPoints('u_luna', 1000, 'self gift').error, 'member adjusted points');
 as('u_admin'); ok(!!S().adjustPoints('u_luna', -999999, 'too much').error, 'huge negative adjust');
 const lp = pts('u_luna'); ok(!S().adjustPoints('u_luna', -20, 'cheating reversal').error && pts('u_luna') === lp - 20, 'admin adjust failed');
+{
+// 33. Rides: seats, escrow and refunds
+S().resetDemo(); as('u_abel'); ok(!!S().bookRide('ride1', 1, 'telebirr').error, 'driver booked own ride');
+as('u_luna'); ok(!!S().bookRide('ride1', 9, 'telebirr').error, 'overbooked seats'); ok(!!S().bookRide('ride1', 1, 'wallet').error, 'bad payment method');
+const lw = wallet('u_luna'); ok(!S().bookRide('ride1', 2, 'telebirr').error, 'booking failed'); ok(!!S().bookRide('ride1', 1, 'telebirr').error, 'double booking');
+const bk = () => S().rides.find((r) => r.id === 'ride1')!.bookings.find((b) => b.userId === 'u_luna')!;
+ok(!!S().decideBooking('ride1', bk().id, true).error, 'rider confirmed own booking');
+as('u_abel'); ok(!S().decideBooking('ride1', bk().id, true).error && bk().status === 'confirmed', 'driver could not confirm');
+ok(!!S().completeRide('ride1').error, 'ride finished before departure');
+const aw = wallet('u_abel'); S().fastForward(40); ok(!S().completeRide('ride1').error && wallet('u_abel') - aw === 120 && wallet('u_luna') === lw, 'ride payout wrong');
+S().resetDemo(); as('u_luna'); const lw2 = wallet('u_luna'); S().bookRide('ride1', 1, 'chapa'); S().cancelBooking('ride1', bk().id); ok(wallet('u_luna') - lw2 === 60 && bk().status === 'cancelled', 'ride cancel refund wrong');
+S().bookRide('ride1', 1, 'chapa'); as('u_abel'); const lw3 = wallet('u_luna'); S().cancelRide('ride1'); ok(wallet('u_luna') - lw3 === 60, 'driver cancel did not refund');
+as('u_luna'); ok(typeof S().offerRide({ from: 'Bole', to: 'Piassa', departAt: S().now() - 1000, seats: 2, price: 50, currency: 'ETB', repeat: [], note: '' }) === 'object', 'ride in the past accepted');
+ok(typeof S().offerRide({ from: 'Bole', to: 'Piassa', departAt: S().now() + 3600_000, seats: 2, price: -5, currency: 'ETB', repeat: [], note: '' }) === 'object', 'negative ride price');
+const lp0 = pts('u_luna'); const pr = S().offerRide({ from: 'Bole', to: 'Piassa', departAt: S().now() + 3600_000, seats: 2, price: 30, currency: 'PTS', repeat: [9, 1], note: '' }) as string;
+ok(S().rides.find((r) => r.id === pr)!.repeat.join() === '1', 'bad weekday kept');
+as('u_hanna'); const hp = pts('u_hanna'); S().bookRide(pr, 1, ''); ok(pts('u_hanna') === hp - 30, 'points not held for ride');
+as('u_luna'); S().decideBooking(pr, S().rides.find((r) => r.id === pr)!.bookings[0].id, false); ok(pts('u_hanna') === hp && pts('u_luna') === lp0, 'decline did not refund points');
+// 34. Companions
+S().resetDemo(); as('u_luna'); ok(!!S().joinMeetup('mu1').error, 'host joined own meetup');
+as('u_abel'); ok(!S().joinMeetup('mu1').error, 'join failed'); ok(!!S().joinMeetup('mu1').error, 'double join');
+ok(!!S().decideJoin('mu1', 'u_abel', true).error, 'joiner approved self');
+as('u_luna'); ok(!S().decideJoin('mu1', 'u_abel', true).error, 'host approve failed');
+as('u_yonas'); const mc = S().messages.length; S().sendMessage('meet:mu1', 'let me in'); ok(S().messages.length === mc, 'outsider wrote in meetup chat');
+as('u_abel'); S().sendMessage('meet:mu1', 'see you'); ok(S().messages.length === mc + 1, 'approved member could not chat');
+// 35. Care verification gate
+S().resetDemo(); as('u_luna'); const care = S().postTask(NT({ category: 'care', currency: 'FREE', budget: 0, paymentMethod: 'none' })) as string;
+as('u_abel'); S().makeOffer(care, 0, 'I can babysit'); ok(!S().offers.some((o) => o.taskId === care), 'unverified offered on care task');
+ok(!!S().applyCareCheck([{ name: 'A B', phone: '123' }], 'X').error, 'weak care application accepted');
+ok(!S().applyCareCheck([{ name: 'Ref One', phone: '+251911111111' }, { name: 'Ref Two', phone: '+251922222222' }], 'AAPC-1234').error, 'care application failed');
+S().decideCareCheck('u_abel', true); ok(user('u_abel').careCheck!.status === 'pending', 'member approved own care check');
+as('u_admin'); S().decideCareCheck('u_abel', true); as('u_abel'); S().makeOffer(care, 0, 'I can babysit'); ok(S().offers.some((o) => o.taskId === care), 'verified carer could not offer');
+// 36. Awards and challenges
+S().resetDemo(); as('u_luna'); ok(!!S().nominate('u_luna', 'I am very kind to everyone').error, 'self nomination');
+ok(!S().nominate('u_abel', 'Helped me move my sofa for free').error, 'nomination failed'); ok(!!S().nominate('u_hanna', 'Second nomination this month').error, 'two nominations in a month');
+const m0 = S().nominations[0].month; ok(!!S().pickAward(m0, 'u_abel', 'Great helper').error, 'member picked award');
+as('u_admin'); ok(!!S().pickAward(m0, 'u_yonas', 'Not nominated').error, 'un-nominated winner'); const ap0 = pts('u_abel');
+ok(!S().pickAward(m0, 'u_abel', 'Great helper').error && pts('u_abel') === ap0 + 200, 'award failed'); ok(!!S().pickAward(m0, 'u_hanna', 'Second winner').error, 'two winners in a month');
+as('u_abel'); ok(!!S().claimChallenge('ch1').error, 'claimed unfinished challenge');
+as('u_luna'); ok(!!S().saveChallenge({ title: 'Hack challenge', metric: 'favors', target: 1, reward: 1000, startAt: S().now(), endAt: S().now() + 1e9 }).error, 'member created challenge');
+// 37. Events: RSVP, attendance and points
+S().resetDemo(); as('u_abel'); ok(!!S().rsvpEvent('ev1', true).error, 'non-member joined group event');
+ok(!S().rsvpEvent('ev2', true).error, 'rsvp failed');
+as('u_hanna'); S().markAttendance('ev2', 'u_abel', true); ok(!S().events.find((e) => e.id === 'ev2')!.attendees.find((a) => a.userId === 'u_abel')!.attended, 'attendance marked before start');
+ok(!!S().closeEvent('ev2').error, 'event closed before start');
+S().fastForward(24 * 7); as('u_abel'); S().markAttendance('ev2', 'u_abel', true); ok(!S().events.find((e) => e.id === 'ev2')!.attendees.find((a) => a.userId === 'u_abel')!.attended, 'attendee marked self');
+as('u_hanna'); S().markAttendance('ev2', 'u_abel', true); const ae = pts('u_abel'); ok(!S().closeEvent('ev2').error && pts('u_abel') === ae + 15, 'event points wrong');
+// 38. Invites and urgent mode
+S().resetDemo(); S().logout(); S().register('Selam Test', 'Bole', [], 'EGZ-LUNA'); const nid = S().meId!;
+ok(user(nid).invitedBy === 'u_luna', 'invite code not linked'); const lpi = pts('u_luna'); S().tick(); ok(pts('u_luna') === lpi, 'invite rewarded before verification');
+S().logout(); S().register('Bad Code', 'Bole', [], 'EGZ-NOPE'); ok(!user(S().meId!).invitedBy, 'unknown invite code linked');
+as('u_luna'); ok(typeof S().postTask(NT({ urgent: true, dueDate: S().now() + 24 * 3600_000 })) === 'object', 'urgent task due tomorrow accepted');
+const u1 = S().postTask(NT({ urgent: true, location: 'Kazanchis', dueDate: S().now() + 2 * 3600_000 })) as string; ok(task(u1).urgent === true && S().notifications.some((n) => n.userId === 'u_abel' && n.link === `/task/${u1}`), 'urgent did not alert nearby');
+S().postTask(NT({ urgent: true, dueDate: S().now() + 3600_000 })); S().postTask(NT({ urgent: true, dueDate: S().now() + 3600_000 }));
+ok(typeof S().postTask(NT({ urgent: true, dueDate: S().now() + 3600_000 })) === 'object', 'more than 3 urgent a week');
+}
 console.log(`guards: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

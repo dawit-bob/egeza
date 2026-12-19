@@ -17,6 +17,10 @@ import { TripDetail, Trips } from './pages/Trips';
 import Admin from './pages/Admin';
 import { GroupDetail, Groups } from './pages/Groups';
 import { Board, ItemDetail } from './pages/Board';
+import { RideDetail, Rides } from './pages/Rides';
+import { Buddies, MeetupDetail } from './pages/Buddies';
+import { Community, EventDetail } from './pages/Community';
+import Invite from './pages/Invite';
 import { isIOS, isNativeApp, isStandalone } from './pwa';
 import { useLang, useT } from './i18n';
 
@@ -87,6 +91,13 @@ function Shell() {
         <Route path="/groups/:id" element={<GroupDetail />} />
         <Route path="/board" element={<Board />} />
         <Route path="/board/:id" element={<ItemDetail />} />
+        <Route path="/rides" element={<Rides />} />
+        <Route path="/rides/:id" element={<RideDetail />} />
+        <Route path="/buddies" element={<Buddies />} />
+        <Route path="/buddies/:id" element={<MeetupDetail />} />
+        <Route path="/community" element={<Community />} />
+        <Route path="/events/:id" element={<EventDetail />} />
+        <Route path="/invite" element={<Invite />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <PushBridge />

@@ -102,7 +102,7 @@ export default function TaskDetail() {
       <BackBar title="" right={<StatusBadge status={task.status} />} />
 
       <div className="col" style={{ gap: 10 }}>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><span className="badge b-muted">{c.emoji} {t(c.label)}</span><TypeBadge currency={task.currency} />{group && <span className="badge b-progress">🏘️ {group.name}</span>}</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><span className="badge b-muted">{c.emoji} {t(c.label)}</span><TypeBadge currency={task.currency} />{task.urgent && <span className="urgent-badge">🚨 {t('Urgent')}</span>}{group && <span className="badge b-progress">🏘️ {group.name}</span>}</div>
         <h1 style={{ fontSize: 24, lineHeight: 1.2 }}>{task.title}</h1>
         <div className="row" style={{ gap: 6, alignItems: 'baseline' }}>
           <span style={{ fontSize: 30, fontWeight: 900 }}>{free ? '💛 ' + t('Free favor') : A(task.budget)}</span>
@@ -242,7 +242,10 @@ export default function TaskDetail() {
 
       <div className="sticky-actions">
         {canChat && <Link to={`/chat/${task.id}`} className="btn ghost" aria-label={t('Chat')}><MessageCircle size={20} /></Link>}
-        {task.status === 'open' && !isPoster && me.role === 'member' && !task.tripId && !blocked && (
+        {task.status === 'open' && !isPoster && me.role === 'member' && !task.tripId && !blocked && task.category === 'care' && me.careCheck?.status !== 'verified' && (
+          <Link to="/safety#care" className="btn outline grow">🧸 {t('Get verified for care tasks')}</Link>
+        )}
+        {task.status === 'open' && !isPoster && me.role === 'member' && !task.tripId && !blocked && (task.category !== 'care' || me.careCheck?.status === 'verified') && (
           <button className="btn primary grow" onClick={() => setOfferOpen(true)}>{free ? (myOffer ? t('Update my message') : t('Offer to help')) : myOffer ? t('Update offer ({amount})', { amount: A(myOffer.amount) }) : t('Make an offer')}</button>
         )}
         {task.status === 'open' && isPoster && (

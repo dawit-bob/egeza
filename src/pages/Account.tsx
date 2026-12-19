@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard, Building2, HandHeart, Settings2 } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard, Building2, HandHeart, Settings2, Footprints, Trophy, Mail } from 'lucide-react';
 import { SafetyActions } from './Safety';
 import { ratingOf, useMe, useNow, useStore } from '../store';
 import { Avatar, BackBar, DownloadApk, Empty, LangPicker, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, Switch, kindnessBadges, toast } from '../components/ui';
 import { useT } from '../i18n';
-import { MIN_REVIEWS, NOTIFY_KINDS, PAYMENT_METHODS, ago, amt, money, monthYear } from '../lib';
+import { MIN_REVIEWS, NOTIFY_KINDS, POINTS, PAYMENT_METHODS, ago, amt, money, monthYear } from '../lib';
 import { useInstallPrompt } from '../pwa';
 
 function Item({ to, icon, label, right, onClick }: { to?: string; icon: React.ReactNode; label: string; right?: React.ReactNode; onClick?: () => void }) {
@@ -53,6 +53,10 @@ export function Account() {
         {me.role === 'member' && <Item to="/trips" icon={<Car size={19} />} label={t('Heading my way')} />}
         <Item to="/groups" icon={<Building2 size={19} />} label={t('My neighborhood')} />
         <Item to="/board" icon={<HandHeart size={19} />} label={t('Give and borrow')} />
+        <Item to="/rides" icon={<Car size={19} />} label={t('Rides and carpool')} />
+        <Item to="/buddies" icon={<Footprints size={19} />} label={t('Companions')} />
+        <Item to="/community" icon={<Trophy size={19} />} label={t('Community')} />
+        {me.role === 'member' && <Item to="/invite" icon={<Mail size={19} />} label={t('Invite friends')} right={<span className="badge b-review">+{POINTS.invite}</span>} />}
         <Item to="/safety" icon={<Shield size={19} />} label={t('Safety & privacy')} />
         {me.role === 'admin' && <Item to="/admin" icon={<LayoutDashboard size={19} />} label={t('Admin panel')} right={openReports ? <span className="badge b-dispute">{openReports}</span> : null} />}
         <Item to="/notifications" icon={<Bell size={19} />} label={t('Notifications')} right={unread ? <span className="badge b-dispute">{unread}</span> : null} />
@@ -77,7 +81,7 @@ export function Account() {
       <p className="tiny muted center">{t('Fast-forward lets you see the 48h auto-approval and the 12h/24h dispute escalation timers in action.')}</p>
 
       <button className="btn outline block" onClick={() => { s.logout(); nav('/'); }}><LogOut size={18} /> {t('Log out')}</button>
-      <p className="tiny muted center">Egeza v3.0 · {t('Get help.')} {t('Give help.')}</p>
+      <p className="tiny muted center">Egeza v4.0 · {t('Get help.')} {t('Give help.')}</p>
 
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)}>
         <h2>{t('Switch account')}</h2>

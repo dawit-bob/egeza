@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, MapPin, Wifi, Camera, CheckCircle2 } from 'lucide-react';
 import { useMe, useNow, useStore } from '../store';
 import { BackBar, LangPicker, toast } from '../components/ui';
-import { CATEGORIES, HOUR, NO_SHOW_MINUTES, PAYMENT_METHODS, SERVICE_FEE, amt, cancelFee, cat, money } from '../lib';
+import { CATEGORIES, URGENT_HOURS, URGENT_PER_WEEK, HOUR, NO_SHOW_MINUTES, PAYMENT_METHODS, SERVICE_FEE, amt, cancelFee, cat, money } from '../lib';
 import { useT } from '../i18n';
 
 const SUGGEST: Record<string, number[]> = {
@@ -29,6 +29,7 @@ export default function PostTask() {
   const [due, setDue] = useState(() => localDate(new Date(Date.now() + 2 * 24 * HOUR)));
   const [requiresPhoto, setRequiresPhoto] = useState(true);
   const [budget, setBudget] = useState('');
+  const [urgent, setUrgent] = useState(false);
   const [method, setMethod] = useState('telebirr');
   const [time, setTime] = useState('10:00');
   const [currency, setCurrency] = useState<'ETB' | 'PTS' | 'FREE'>('ETB');
@@ -44,17 +45,17 @@ export default function PostTask() {
   const b = pts ? Math.round(Number(budget) || 0) : Number(budget) || 0;
   const whenTs = new Date(`${due}T${time || '10:00'}:00`).getTime();
   const A = (n: number) => amt(n, currency, t);
-  const valid = [category && title.trim().length >= 6, (remote || location.trim().length > 2) && !!due && Number.isFinite(whenTs) && whenTs > Date.now(), free ? true : pts ? b >= 10 && b <= me.points : b >= 50 && b <= 1_000_000][step];
+  const valid = [category && title.trim().length >= 6, (remote || location.trim().length > 2) && !!due && Number.isFinite(whenTs) && whenTs > Date.now() && (!urgent || whenTs - Date.now() <= URGENT_HOURS * HOUR), free ? true : pts ? b >= 10 && b <= me.points : b >= 50 && b <= 1_000_000][step];
 
   const submit = () => {
     setPaying(true);
-    if (free) { const dueTs0 = whenTs + (now - Date.now()); const r = postTask({ title: title.trim(), description: description.trim(), category, location: remote ? 'Online' : location.trim(), remote, dueDate: dueTs0, budget: 0, paymentMethod: 'none', currency, requiresPhoto, groupId: groupId || undefined }); setPaying(false); if (typeof r === 'object') return toast(t(r.error)); return setDoneId(r); }
+    if (free) { const dueTs0 = whenTs + (now - Date.now()); const r = postTask({ title: title.trim(), description: description.trim(), category, location: remote ? 'Online' : location.trim(), remote, dueDate: dueTs0, budget: 0, paymentMethod: 'none', currency, requiresPhoto, groupId: groupId || undefined, urgent }); setPaying(false); if (typeof r === 'object') return toast(t(r.error, { h: URGENT_HOURS, n: URGENT_PER_WEEK })); return setDoneId(r); }
     // Simulated payment authorisation (replace with Chapa/telebirr checkout when the backend is connected)
     setTimeout(() => {
       const dueTs = whenTs + (now - Date.now());
-      const r = postTask({ title: title.trim(), description: description.trim(), category, location: remote ? 'Online' : location.trim(), remote, dueDate: dueTs, budget: free ? 0 : b, paymentMethod: free ? 'none' : pts ? 'points' : method, currency, requiresPhoto, groupId: groupId || undefined });
+      const r = postTask({ title: title.trim(), description: description.trim(), category, location: remote ? 'Online' : location.trim(), remote, dueDate: dueTs, budget: free ? 0 : b, paymentMethod: free ? 'none' : pts ? 'points' : method, currency, requiresPhoto, groupId: groupId || undefined, urgent });
       setPaying(false);
-      if (typeof r === 'object') return toast(t(r.error));
+      if (typeof r === 'object') return toast(t(r.error, { h: URGENT_HOURS, n: URGENT_PER_WEEK }));
       setDoneId(r);
     }, 1200);
   };
@@ -108,6 +109,10 @@ export default function PostTask() {
             <div className="field"><label>{t('Agreed time')}</label><input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
           </div>
           <span className="tiny muted">{t('The doer must check in within {m} minutes of this time, or you can report a no-show.', { m: NO_SHOW_MINUTES })}</span>
+          <button className={`option ${urgent ? 'on' : ''}`} onClick={() => { setUrgent((v) => !v); if (!urgent) { const d = new Date(Date.now() + 2 * HOUR); setDue(localDate(d)); setTime(d.toTimeString().slice(0, 5)); } }}>
+            <span style={{ fontSize: 22 }}>🚨</span><div className="grow col" style={{ gap: 1 }}><b>{t('Urgent request')}</b><span className="tiny muted">{t('Needed within {h} hours. We alert neighbours nearby right away. Up to {n} a week.', { h: URGENT_HOURS, n: URGENT_PER_WEEK })}</span></div><span className="radio" />
+          </button>
+          {urgent && whenTs - Date.now() > URGENT_HOURS * HOUR && <span className="tiny" style={{ color: 'var(--danger)' }}>{t('Urgent requests must be needed within {h} hours.', { h: URGENT_HOURS })}</span>}
           <button className={`option ${requiresPhoto ? 'on' : ''}`} onClick={() => setRequiresPhoto((v) => !v)}>
             <Camera size={20} color="var(--primary-dark)" />
             <div className="grow col" style={{ gap: 2 }}><b>{t('Require photo proof')}</b><span className="tiny muted">{t('The doer must attach photos when marking the task complete.')}</span></div>

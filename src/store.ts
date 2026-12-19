@@ -3,17 +3,19 @@ import { persist } from 'zustand/middleware';
 import type {
   Params, Dispute, EvidenceCheck, Message, Notification, Offer, Proof, Review, Task, Transaction, User,
   Report, Sanction, PointsEntry, Partner, Coupon, Redemption, Charity, Ad, Trip, LiveShare, Place, Group, BoardItem,
+  Ride, Meetup, Nomination, Award, Challenge, CommunityEvent,
 } from './types';
 import {
   MAX_AMOUNT, PAYMENT_IDS, AUTO_APPROVE_HOURS, HOUR, DAY, SERVICE_FEE, TIER1_HOURS, TIER2_HOURS, money, uid,
   POINTS, NOTIFY_KINDS, ITEM_KINDS, CATEGORIES_IDS, cancelFee, NO_SHOW_MINUTES, CANCEL_RESPONSE_HOURS, SUSPENSION_DAYS, faydaHash, amt, safeUrl, REPORT_REASONS, PLACE_EMOJI,
+  URGENT_PER_WEEK, URGENT_HOURS, monthKey, inviteCodeFor,
 } from './lib';
 import { seed } from './seed';
 
 export interface NewTask {
   title: string; description: string; category: string; location: string; remote: boolean;
   dueDate: number; budget: number; paymentMethod: string; requiresPhoto: boolean;
-  currency?: 'ETB' | 'PTS' | 'FREE'; tripId?: string; tripKind?: 'pickup' | 'dropoff'; groupId?: string;
+  currency?: 'ETB' | 'PTS' | 'FREE'; tripId?: string; tripKind?: 'pickup' | 'dropoff'; groupId?: string; urgent?: boolean;
 }
 type R = { error?: string };
 
@@ -40,13 +42,19 @@ interface State {
   shares: LiveShare[];
   groups: Group[];
   items: BoardItem[];
+  rides: Ride[];
+  meetups: Meetup[];
+  nominations: Nomination[];
+  awards: Award[];
+  challenges: Challenge[];
+  events: CommunityEvent[];
 }
 
 interface Actions {
   now: () => number;
   login: (id: string) => void;
   logout: () => void;
-  register: (name: string, location: string, skills: string[]) => void;
+  register: (name: string, location: string, skills: string[], invite?: string) => void;
   updateProfile: (patch: Partial<Pick<User, 'name' | 'bio' | 'location' | 'skills'>>) => void;
   postTask: (t: NewTask) => string | { error: string };
   cancelTask: (taskId: string) => void;
@@ -114,6 +122,30 @@ interface Actions {
   sos: (taskId?: string) => void;
   setNotify: (patch: Partial<NonNullable<User['notify']>>) => void;
   adjustPoints: (userId: string, amount: number, reason: string) => R;
+  // v4
+  offerRide: (r: { from: string; to: string; departAt: number; seats: number; price: number; currency: Ride['currency']; repeat: number[]; note: string; groupId?: string }) => string | { error: string };
+  bookRide: (rideId: string, seats: number, method: string) => R;
+  decideBooking: (rideId: string, bookingId: string, accept: boolean) => R;
+  cancelBooking: (rideId: string, bookingId: string) => R;
+  cancelRide: (rideId: string) => R;
+  completeRide: (rideId: string) => R;
+  hostMeetup: (m: { activity: Meetup['activity']; title: string; place: string; at: number; spots: number; note: string; groupId?: string }) => string | { error: string };
+  joinMeetup: (id: string) => R;
+  decideJoin: (id: string, userId: string, approve: boolean) => R;
+  leaveMeetup: (id: string) => void;
+  cancelMeetup: (id: string) => void;
+  applyCareCheck: (refs: { name: string; phone: string }[], clearance: string) => R;
+  decideCareCheck: (userId: string, approve: boolean) => void;
+  nominate: (toId: string, reason: string) => R;
+  pickAward: (month: string, userId: string, citation: string) => R;
+  saveChallenge: (c: Partial<Challenge> & { title: string }) => R;
+  joinChallenge: (id: string) => R;
+  claimChallenge: (id: string) => R;
+  createEvent: (e: { kind: CommunityEvent['kind']; title: string; about: string; place: string; at: number; capacity: number; groupId?: string }) => string | { error: string };
+  rsvpEvent: (id: string, going: boolean) => R;
+  markAttendance: (id: string, userId: string, attended: boolean) => void;
+  closeEvent: (id: string) => R;
+  cancelEvent: (id: string) => void;
   tick: () => void; // runs timers: auto-approval, dispute escalation
   fastForward: (hours: number) => void;
   resetDemo: () => void;
@@ -206,6 +238,21 @@ export const useStore = create<Store>()(
       const capLeft = (s: State, userId: string, t: number) =>
         Math.max(0, POINTS.dailyCap - s.pointsLog.filter((x) => x.userId === userId && x.amount > 0 && t - x.createdAt < DAY && !x.label.startsWith('Points payment') && !x.label.startsWith('Points refund') && !x.label.startsWith('Cancellation fee')).reduce((a, x) => a + x.amount, 0));
 
+
+      /** Return a ride booking's money or points to the rider. */
+      const refundBooking = (rd: Ride, b: Ride['bookings'][number], status: 'declined' | 'cancelled', text: string, notifyId?: string): R => {
+        set((s) => ({
+          rides: s.rides.map((x) => (x.id === rd.id ? { ...x, bookings: x.bookings.map((y) => (y.id === b.id ? { ...y, status } : y)) } : x)),
+          users: b.paid > 0 ? s.users.map((u) => (u.id === b.userId ? (rd.currency === 'PTS' ? { ...u, points: u.points + b.paid } : { ...u, wallet: r2(u.wallet + b.paid) }) : u)) : s.users,
+          pointsLog: rd.currency === 'PTS' && b.paid > 0 ? [pe(b.userId, b.paid, 'Points refund: {title}', { title: `${rd.from} → ${rd.to}` }), ...s.pointsLog] : s.pointsLog,
+          transactions: rd.currency === 'ETB' && b.paid > 0 ? [tx(b.userId, 'escrow_refund', b.paid, 'Ride refund: {to}', undefined, { to: rd.to }), ...s.transactions] : s.transactions,
+          notifications: [
+            ...(text ? [notify(b.userId, text, `/rides/${rd.id}`, 'escrow', { to: rd.to })] : []),
+            ...(notifyId ? [notify(notifyId, '{name} cancelled their seat to {to}.', `/rides/${rd.id}`, 'task', { name: s.users.find((u) => u.id === b.userId)?.name ?? '', to: rd.to })] : []),
+            ...s.notifications],
+        }));
+        return {};
+      };
       /**
        * Move escrow: `doerGross` goes to the doer (minus commission when `commission`), the rest back to the poster.
        * Works for ETB (wallet) and points tasks. Refuses to pay out twice.
@@ -369,11 +416,15 @@ export const useStore = create<Store>()(
 
         login: (id) => set({ meId: id }),
         logout: () => set({ meId: null }),
-        register: (name, location, skills) => {
+        register: (name, location, skills, invite) => {
           name = clip(name, 60).trim(); location = clip(location, 120).trim();
           if (name.length < 2) return;
+          const code = clip(invite ?? '', 20).trim().toUpperCase();
+          const inviter = code ? get().users.find((x) => x.role === 'member' && (x.inviteCode ?? inviteCodeFor(x.id)) === code) : undefined;
+          const newId = uid('u');
           const u: User = {
-            id: uid('u'), name, location, skills, bio: '', role: 'member', avatarColor: ['#00BCD4', '#FFC107', '#7C4DFF', '#FF7043', '#26A69A'][Math.floor(Math.random() * 5)],
+            invitedBy: inviter?.id, inviteCode: inviteCodeFor(newId),
+            id: newId, name, location, skills, bio: '', role: 'member', avatarColor: ['#00BCD4', '#FFC107', '#7C4DFF', '#FF7043', '#26A69A'][Math.floor(Math.random() * 5)],
             verified: { phone: true, id: false }, joinedAt: now(), wallet: 0,
             points: 0, fayda: null, blocked: [], places: [], privacy: { savePlaces: false, shareLocation: false }, trustedContact: null, notify: { push: false, sms: true, kinds: NOTIFY_KINDS },
           };
@@ -390,6 +441,11 @@ export const useStore = create<Store>()(
           const free = t.currency === 'FREE';
           if (t.groupId && !inGroup(t.groupId, me.id)) return { error: 'Join this group first.' };
           if (!CATEGORIES_IDS.includes(t.category)) t = { ...t, category: 'other' };
+          if (t.urgent) {
+            if (t.tripId) return { error: 'Not allowed' };
+            if (t.dueDate - now() > URGENT_HOURS * HOUR) return { error: 'Urgent requests must be needed within {h} hours.' };
+            if (get().tasks.filter((x) => x.posterId === me.id && x.urgent && now() - x.createdAt < 7 * DAY).length >= URGENT_PER_WEEK) return { error: 'You can post up to {n} urgent requests a week.' };
+          }
           t = { ...t, currency: free ? 'FREE' : pts ? 'PTS' : 'ETB', paymentMethod: free ? 'none' : pts ? 'points' : t.paymentMethod, budget: free ? 0 : pts ? Math.round(t.budget) : r2(t.budget), title: clip(t.title, 80).trim(), description: clip(t.description, 2000), location: clip(t.location, 120) };
           if ((!free && !okAmount(t.budget)) || t.title.length < 3 || !Number.isFinite(t.dueDate)) return { error: 'Please check the task details.' };
           if (free && t.tripId) return { error: 'Not allowed' };
@@ -405,8 +461,12 @@ export const useStore = create<Store>()(
             tripKind: trip && (t.tripKind === 'pickup' || t.tripKind === 'dropoff') ? t.tripKind : undefined,
           };
           const show = amt(t.budget, task.currency);
+          task.urgent = !!t.urgent;
+          const area = task.location.split(/[,→]/)[0].trim().toLowerCase();
+          const urgentNotes = task.urgent ? get().users.filter((u) => u.role === 'member' && u.id !== me.id && !blockedBetween(u.id, me.id) && inGroup(task.groupId, u.id) && (u.location.toLowerCase().includes(area) || u.places.some((p) => p.area.toLowerCase().includes(area)))).slice(0, 30)
+            .map((u) => notify(u.id, '🚨 Urgent near you: “{title}” in {area}', `/task/${task.id}`, 'task', { title: task.title, area: task.location.split(',')[0] })) : [];
           if (free) {
-            set((s) => ({ tasks: [task, ...s.tasks], messages: [...s.messages, sys(`task:${task.id}`, 'Free favor posted. Neighbours who help earn Egeza points.')] }));
+            set((s) => ({ tasks: [task, ...s.tasks], notifications: [...urgentNotes, ...s.notifications], messages: [...s.messages, sys(`task:${task.id}`, 'Free favor posted. Neighbours who help earn Egeza points.')] }));
             return task.id;
           }
           set((s) => ({
@@ -415,6 +475,7 @@ export const useStore = create<Store>()(
             pointsLog: pts ? [pe(me.id, -t.budget, 'Points held in escrow: {title}', { title: t.title }, task.id), ...s.pointsLog] : s.pointsLog,
             transactions: pts ? s.transactions : [tx(me.id, 'escrow_hold', -t.budget, 'Escrow funded via {method}: {title}', task.id, { method: t.paymentMethod, title: t.title }), ...s.transactions],
             notifications: [
+              ...urgentNotes,
               ...(trip ? [notify(trip.userId, '{name} asked you to bring something on your trip to {place}: “{title}”.', `/trips/${trip.id}`, 'task', { name: me.name, place: trip.destination, title: t.title })] : []),
               notify(me.id, '{amount} is now held safely in escrow for “{title}”.', `/task/${task.id}`, 'escrow', { amount: show, title: t.title }), ...s.notifications],
             messages: [...s.messages, sys(`task:${task.id}`, 'Task posted. {amount} held in escrow.', { amount: show })],
@@ -440,6 +501,7 @@ export const useStore = create<Store>()(
           if (task?.currency === 'FREE') amount = 0;
           if (!task || !me || me.role !== 'member' || task.status !== 'open' || task.posterId === me.id || (task.currency !== 'FREE' && !okAmount(amount)) || task.tripId) return;
           if (!inGroup(task.groupId, me.id)) return;
+          if (task.category === 'care' && me.careCheck?.status !== 'verified') return;
           if (blockReason(me) || blockedBetween(me.id, task.posterId)) return;
           if (task.currency === 'PTS') amount = Math.round(amount);
           const offer: Offer = { id: uid('o'), taskId, doerId: me.id, amount, message: clip(message, 600), createdAt: now(), status: 'pending' };
@@ -506,6 +568,18 @@ export const useStore = create<Store>()(
             if (blockReason(me) || blockedBetween(t.posterId, t.doerId)) return;
             recipients = [t.posterId, t.doerId].filter((x): x is string => !!x && x !== me.id);
             link = `/chat/${id}`;
+          } else if (kind === 'ride') {
+            const rd = s.rides.find((x) => x.id === id);
+            const riders = rd ? rd.bookings.filter((b) => b.status === 'confirmed' || b.status === 'completed').map((b) => b.userId) : [];
+            if (!rd || (me.id !== rd.driverId && !riders.includes(me.id)) || blockReason(me)) return;
+            recipients = [rd.driverId, ...riders].filter((x) => x !== me.id && !blockedBetween(me.id, x));
+            link = `/rides/${id}`;
+          } else if (kind === 'meet') {
+            const m = s.meetups.find((x) => x.id === id);
+            const ok = m ? m.joiners.filter((j) => j.status === 'approved').map((j) => j.userId) : [];
+            if (!m || (me.id !== m.hostId && !ok.includes(me.id)) || blockReason(me)) return;
+            recipients = [m.hostId, ...ok].filter((x) => x !== me.id && !blockedBetween(me.id, x));
+            link = `/buddies/${id}`;
           } else if (kind === 'item') {
             const it = s.items.find((x) => x.id === id);
             if (!it || !it.reservedFor || (me.id !== it.userId && me.id !== it.reservedFor) || blockedBetween(it.userId, it.reservedFor)) return;
@@ -1025,7 +1099,7 @@ export const useStore = create<Store>()(
             const pairCount = s.items.filter((x) => x.pointsAwarded && x.userId === it.userId && x.reservedFor === it.reservedFor && t - x.createdAt < 30 * DAY).length;
             const give = pairCount < POINTS.pairLimit ? Math.min(POINTS.itemGiven, capLeft(s, it.userId, t)) : 0;
             return {
-              items: s.items.map((x) => (x.id === itemId ? { ...x, status: 'done', pointsAwarded: give > 0 } : x)),
+              items: s.items.map((x) => (x.id === itemId ? { ...x, status: 'done', pointsAwarded: give > 0, doneAt: t } : x)),
               users: give ? s.users.map((u) => (u.id === it.userId ? { ...u, points: u.points + give } : u)) : s.users,
               pointsLog: [give ? pe(it.userId, give, it.kind === 'give' ? 'Gave away “{title}”' : 'Lent “{title}”', { title: it.title }) : pe(it.userId, 0, 'No points for “{title}”: limit of {n} rewarded tasks with the same person per 30 days', { title: it.title, n: POINTS.pairLimit }), ...s.pointsLog],
               notifications: [notify(it.reservedFor!, it.kind === 'give' ? 'Enjoy your “{title}”! Say thanks to {name}.' : 'You borrowed “{title}”. Please return it on time.', `/board/${itemId}`, 'community', { title: it.title, name: s.users.find((u) => u.id === it.userId)?.name ?? '' }), ...s.notifications],
@@ -1071,11 +1145,334 @@ export const useStore = create<Store>()(
           return {};
         },
 
+        // ── v4: Ride sharing and carpooling
+        offerRide: (r) => {
+          const me = meUser();
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          const from = clip(r.from, 60).trim(), to = clip(r.to, 60).trim();
+          const seats = Math.round(r.seats), price = r.currency === 'FREE' ? 0 : r.currency === 'PTS' ? Math.round(r.price) : r2(r.price);
+          if (from.length < 2 || to.length < 2 || !(seats >= 1 && seats <= 6) || !['ETB', 'PTS', 'FREE'].includes(r.currency)) return { error: 'Please check the ride details.' };
+          if (r.currency !== 'FREE' && !(price > 0 && price <= (r.currency === 'PTS' ? 500 : 2000))) return { error: 'Please check the ride details.' };
+          if (!(r.departAt > now() && r.departAt < now() + 30 * DAY)) return { error: 'Choose a departure time in the next 30 days.' };
+          if (r.groupId && !inGroup(r.groupId, me.id)) return { error: 'Join this group first.' };
+          if (get().rides.filter((x) => x.driverId === me.id && x.status === 'open').length >= 5) return { error: 'You can offer up to 5 rides at a time.' };
+          const ride: Ride = { id: uid('rd'), driverId: me.id, from, to, departAt: r.departAt, seats, price, currency: r.currency, repeat: [...new Set(r.repeat.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort(), note: clip(r.note, 300).trim(), groupId: r.groupId || undefined, createdAt: now(), status: 'open', bookings: [] };
+          set((s) => ({ rides: [ride, ...s.rides] }));
+          return ride.id;
+        },
+        bookRide: (rideId, seats, method) => {
+          const me = meUser();
+          const rd = get().rides.find((x) => x.id === rideId);
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          if (!rd || rd.status !== 'open' || rd.driverId === me.id || rd.departAt <= now() || blockedBetween(me.id, rd.driverId) || !inGroup(rd.groupId, me.id)) return { error: 'Not allowed' };
+          seats = Math.round(seats);
+          const taken = rd.bookings.filter((b) => b.status === 'pending' || b.status === 'confirmed').reduce((a, b) => a + b.seats, 0);
+          if (!(seats >= 1) || seats > rd.seats - taken) return { error: 'Not enough seats left.' };
+          if (rd.bookings.some((b) => b.userId === me.id && (b.status === 'pending' || b.status === 'confirmed'))) return { error: 'You already booked this ride.' };
+          const total = rd.currency === 'FREE' ? 0 : r2(rd.price * seats);
+          if (rd.currency === 'ETB' && !PAYMENT_IDS.includes(method)) return { error: 'Choose Chapa, CBE Birr or telebirr.' };
+          if (rd.currency === 'PTS' && me.points < total) return { error: 'Not enough points.' };
+          const b = { id: uid('bk'), userId: me.id, seats, method: rd.currency === 'ETB' ? method : rd.currency === 'PTS' ? 'points' : 'none', paid: total, status: 'pending' as const, at: now() };
+          set((s) => ({
+            rides: s.rides.map((x) => (x.id === rideId ? { ...x, bookings: [...x.bookings, b] } : x)),
+            users: rd.currency === 'PTS' ? s.users.map((u) => (u.id === me.id ? { ...u, points: u.points - total } : u)) : s.users,
+            pointsLog: rd.currency === 'PTS' ? [pe(me.id, -total, 'Points held for a ride to {to}', { to: rd.to }), ...s.pointsLog] : s.pointsLog,
+            transactions: rd.currency === 'ETB' ? [tx(me.id, 'escrow_hold', -total, 'Ride seat held in escrow via {method}: {to}', undefined, { method, to: rd.to }), ...s.transactions] : s.transactions,
+            notifications: [notify(rd.driverId, '{name} wants {n} seat(s) on your ride to {to}.', `/rides/${rideId}`, 'task', { name: me.name, n: seats, to: rd.to }), ...s.notifications],
+          }));
+          return {};
+        },
+        decideBooking: (rideId, bookingId, accept) => {
+          const rd = get().rides.find((x) => x.id === rideId);
+          const b = rd?.bookings.find((x) => x.id === bookingId);
+          if (!rd || !b || rd.driverId !== get().meId || b.status !== 'pending' || rd.status !== 'open') return { error: 'Not allowed' };
+          if (!accept) return refundBooking(rd, b, 'declined', 'Your ride request to {to} was declined. You were refunded in full.');
+          set((s) => ({
+            rides: s.rides.map((x) => (x.id === rideId ? { ...x, bookings: x.bookings.map((y) => (y.id === bookingId ? { ...y, status: 'confirmed' } : y)) } : x)),
+            notifications: [notify(b.userId, 'Your seat to {to} is confirmed. Meet the driver on time.', `/rides/${rideId}`, 'task', { to: rd.to }), ...s.notifications],
+            messages: [...s.messages, sys(`ride:${rideId}`, 'Seat confirmed. Agree on the pickup spot here.')],
+          }));
+          return {};
+        },
+        cancelBooking: (rideId, bookingId) => {
+          const rd = get().rides.find((x) => x.id === rideId);
+          const b = rd?.bookings.find((x) => x.id === bookingId);
+          if (!rd || !b || b.userId !== get().meId || (b.status !== 'pending' && b.status !== 'confirmed')) return { error: 'Not allowed' };
+          if (b.status === 'confirmed' && rd.departAt - now() < HOUR) return { error: 'Less than an hour to departure. Message the driver instead.' };
+          return refundBooking(rd, b, 'cancelled', '', rd.driverId);
+        },
+        cancelRide: (rideId) => {
+          const rd = get().rides.find((x) => x.id === rideId);
+          if (!rd || rd.driverId !== get().meId || rd.status !== 'open') return { error: 'Not allowed' };
+          for (const b of rd.bookings.filter((x) => x.status === 'pending' || x.status === 'confirmed')) refundBooking(get().rides.find((x) => x.id === rideId)!, b, 'cancelled', 'The driver cancelled the ride to {to}. You were refunded in full.');
+          set((s) => ({ rides: s.rides.map((x) => (x.id === rideId ? { ...x, status: 'cancelled' } : x)) }));
+          return {};
+        },
+        completeRide: (rideId) => {
+          const rd = get().rides.find((x) => x.id === rideId);
+          if (!rd || rd.driverId !== get().meId || rd.status !== 'open') return { error: 'Not allowed' };
+          if (now() < rd.departAt) return { error: 'You can finish the ride after it leaves.' };
+          // Unconfirmed requests are refunded; confirmed riders pay the driver (cost sharing, no commission).
+          for (const b of rd.bookings.filter((x) => x.status === 'pending')) refundBooking(get().rides.find((x) => x.id === rideId)!, b, 'declined', 'The ride to {to} left without confirming your seat. You were refunded in full.');
+          set((s) => {
+            const r0 = s.rides.find((x) => x.id === rideId)!;
+            const done = r0.bookings.filter((b) => b.status === 'confirmed');
+            const total = done.reduce((a, b) => a + b.paid, 0);
+            const t = now();
+            let users = s.users, pointsLog = s.pointsLog, transactions = s.transactions;
+            if (rd.currency === 'ETB' && total > 0) {
+              users = users.map((u) => (u.id === rd.driverId ? { ...u, wallet: r2(u.wallet + total) } : u));
+              transactions = [tx(rd.driverId, 'payout', total, 'Ride cost share: {from} → {to}', undefined, { from: rd.from, to: rd.to }), ...transactions];
+            } else if (rd.currency === 'PTS' && total > 0) {
+              users = users.map((u) => (u.id === rd.driverId ? { ...u, points: u.points + total } : u));
+              pointsLog = [pe(rd.driverId, total, 'Points payment: {title}', { title: `${rd.from} → ${rd.to}` }), ...pointsLog];
+            } else if (rd.currency === 'FREE' && done.length) {
+              const driver = users.find((u) => u.id === rd.driverId);
+              const fresh = done.filter((b) => driver?.verified.id && s.rides.filter((x) => x.driverId === rd.driverId && x.currency === 'FREE' && x.status === 'done' && t - x.departAt < 30 * DAY && x.bookings.some((y) => y.userId === b.userId && y.status === 'completed')).length < POINTS.pairLimit).length;
+              const give = Math.min(fresh * POINTS.rideShared, capLeft(s, rd.driverId, t));
+              if (give > 0) { users = users.map((u) => (u.id === rd.driverId ? { ...u, points: u.points + give } : u)); pointsLog = [pe(rd.driverId, give, 'Free ride for neighbours: {from} → {to}', { from: rd.from, to: rd.to }), ...pointsLog]; }
+            }
+            return {
+              users, pointsLog, transactions,
+              rides: s.rides.map((x) => (x.id === rideId ? { ...x, status: 'done', bookings: x.bookings.map((b) => (b.status === 'confirmed' ? { ...b, status: 'completed' } : b)) } : x)),
+              notifications: [...done.map((b) => notify(b.userId, 'Thanks for riding with {name}. Rate them from their profile.', `/user/${rd.driverId}`, 'review', { name: users.find((u) => u.id === rd.driverId)?.name ?? '' })), ...s.notifications],
+            };
+          });
+          return {};
+        },
+
+        // ── v4: Companions (walking, workout and study buddies)
+        hostMeetup: (m) => {
+          const me = meUser();
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          const title = clip(m.title, 80).trim(), place = clip(m.place, 80).trim();
+          if (title.length < 3 || place.length < 2 || !['walk', 'workout', 'study', 'other'].includes(m.activity) || !(m.spots >= 1 && m.spots <= 10)) return { error: 'Please check the details.' };
+          if (!(m.at > now() && m.at < now() + 30 * DAY)) return { error: 'Choose a time in the next 30 days.' };
+          if (m.groupId && !inGroup(m.groupId, me.id)) return { error: 'Join this group first.' };
+          if (get().meetups.filter((x) => x.hostId === me.id && x.status === 'open').length >= 5) return { error: 'You can host up to 5 at a time.' };
+          const mu: Meetup = { id: uid('mu'), hostId: me.id, activity: m.activity, title, place, at: m.at, spots: Math.round(m.spots), note: clip(m.note, 300).trim(), groupId: m.groupId || undefined, createdAt: now(), status: 'open', joiners: [] };
+          set((s) => ({ meetups: [mu, ...s.meetups] }));
+          return mu.id;
+        },
+        joinMeetup: (id) => {
+          const me = meUser();
+          const m = get().meetups.find((x) => x.id === id);
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          if (!m || m.status !== 'open' || m.hostId === me.id || m.at <= now() || blockedBetween(me.id, m.hostId) || !inGroup(m.groupId, me.id)) return { error: 'Not allowed' };
+          if (m.joiners.some((j) => j.userId === me.id && j.status !== 'declined')) return { error: 'You already asked to join.' };
+          if (m.joiners.filter((j) => j.status === 'approved').length >= m.spots) return { error: 'This is full.' };
+          set((s) => ({
+            meetups: s.meetups.map((x) => (x.id === id ? { ...x, joiners: [...x.joiners.filter((j) => j.userId !== me.id), { userId: me.id, status: 'pending', at: now() }] } : x)),
+            notifications: [notify(m.hostId, '{name} would like to join “{title}”.', `/buddies/${id}`, 'community', { name: me.name, title: m.title }), ...s.notifications],
+          }));
+          return {};
+        },
+        decideJoin: (id, userId, approve) => {
+          const m = get().meetups.find((x) => x.id === id);
+          if (!m || m.hostId !== get().meId || m.status !== 'open' || !m.joiners.some((j) => j.userId === userId && j.status === 'pending')) return { error: 'Not allowed' };
+          if (approve && m.joiners.filter((j) => j.status === 'approved').length >= m.spots) return { error: 'This is full.' };
+          set((s) => ({
+            meetups: s.meetups.map((x) => (x.id === id ? { ...x, joiners: x.joiners.map((j) => (j.userId === userId ? { ...j, status: approve ? 'approved' : 'declined' } : j)) } : x)),
+            notifications: [notify(userId, approve ? 'You’re in for “{title}”. Meet in a public place.' : 'The host couldn’t take you for “{title}” this time.', `/buddies/${id}`, 'community', { title: m.title }), ...s.notifications],
+            messages: approve ? [...s.messages, sys(`meet:${id}`, '{name} joined. Always meet in a public place.', { name: s.users.find((u) => u.id === userId)?.name ?? '' })] : s.messages,
+          }));
+          return {};
+        },
+        leaveMeetup: (id) => set((s) => ({ meetups: s.meetups.map((x) => (x.id === id ? { ...x, joiners: x.joiners.filter((j) => j.userId !== s.meId) } : x)) })),
+        cancelMeetup: (id) => {
+          const m = get().meetups.find((x) => x.id === id);
+          if (!m || (m.hostId !== get().meId && !isAdmin()) || m.status !== 'open') return;
+          set((s) => ({
+            meetups: s.meetups.map((x) => (x.id === id ? { ...x, status: 'cancelled' } : x)),
+            notifications: [...m.joiners.filter((j) => j.status !== 'declined').map((j) => notify(j.userId, '“{title}” was cancelled.', `/buddies/${id}`, 'community', { title: m.title })), ...s.notifications],
+          }));
+        },
+
+        // ── v4: Extra verification for childcare and pet care
+        applyCareCheck: (refs, clearance) => {
+          const me = meUser();
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          if (me.careCheck?.status === 'pending' || me.careCheck?.status === 'verified') return { error: 'Already submitted.' };
+          const rs = refs.map((r) => ({ name: clip(r.name, 60).trim(), phone: clip(r.phone, 20).replace(/[^\d+]/g, '') })).filter((r) => r.name.length >= 2 && /^\+?\d{9,13}$/.test(r.phone)).slice(0, 3);
+          clearance = clip(clearance, 30).trim();
+          if (rs.length < 2) return { error: 'Add two references with valid phone numbers.' };
+          if (new Set(rs.map((r) => r.phone)).size < 2) return { error: 'Add two references with valid phone numbers.' };
+          if (!/^[A-Za-z0-9\-/]{5,30}$/.test(clearance)) return { error: 'Enter the number on your police clearance certificate.' };
+          set((s) => ({
+            users: s.users.map((u) => (u.id === me.id ? { ...u, careCheck: { status: 'pending', refs: rs, clearance, at: now() } } : u)),
+            notifications: [...adminIds().map((a) => notify(a, '{name} applied for childcare and pet care verification.', '/admin', 'safety', { name: me.name })), ...s.notifications],
+          }));
+          return {};
+        },
+        decideCareCheck: (userId, approve) => {
+          if (!isAdmin()) return;
+          const u = get().users.find((x) => x.id === userId);
+          if (!u?.careCheck || u.careCheck.status !== 'pending') return;
+          set((s) => ({
+            users: s.users.map((x) => (x.id === userId ? { ...x, careCheck: { ...x.careCheck!, status: approve ? 'verified' : 'rejected', decidedAt: now() } } : x)),
+            notifications: [notify(userId, approve ? 'You’re verified for childcare and pet care. You can now offer help in that category.' : 'We could not verify you for childcare and pet care. Contact support for details.', '/safety', 'safety'), ...s.notifications],
+          }));
+        },
+
+        // ── v4: Monthly Kindness Awards and sponsored challenges
+        nominate: (toId, reason) => {
+          const me = meUser();
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          const to = get().users.find((u) => u.id === toId);
+          reason = clip(reason, 300).trim();
+          if (!to || to.role !== 'member' || to.id === me.id || !to.verified.id || blockedBetween(me.id, toId)) return { error: 'Not allowed' };
+          if (reason.length < 10) return { error: 'Tell us in a sentence what they did.' };
+          const month = monthKey(now());
+          if (get().nominations.some((n) => n.fromId === me.id && n.month === month)) return { error: 'You already nominated someone this month.' };
+          set((s) => ({ nominations: [{ id: uid('nm'), month, fromId: me.id, toId, reason, at: now() }, ...s.nominations] }));
+          return {};
+        },
+        pickAward: (month, userId, citation) => {
+          if (!isAdmin()) return { error: 'Not allowed' };
+          citation = clip(citation, 200).trim();
+          if (get().awards.some((a) => a.month === month)) return { error: 'This month already has a winner.' };
+          if (!get().nominations.some((n) => n.month === month && n.toId === userId)) return { error: 'Only nominated neighbours can win.' };
+          if (citation.length < 5) return { error: 'Please check the details.' };
+          const u = get().users.find((x) => x.id === userId)!;
+          set((s) => ({
+            awards: [{ month, userId, points: POINTS.award, at: now(), citation }, ...s.awards],
+            users: s.users.map((x) => (x.id === userId ? { ...x, points: x.points + POINTS.award } : x)),
+            pointsLog: [pe(userId, POINTS.award, 'Kindness Award winner for {month}', { month }), ...s.pointsLog],
+            notifications: [notify(userId, '🏆 You won the Kindness Award for {month}! +{n} points.', '/community', 'points', { month, n: POINTS.award }),
+              ...s.users.filter((x) => x.role === 'member' && x.id !== userId).map((x) => notify(x.id, '🏆 {name} is this month’s Kindness Award winner.', '/community', 'community', { name: u.name })), ...s.notifications],
+          }));
+          return {};
+        },
+        saveChallenge: (c) => {
+          if (!isAdmin()) return { error: 'Not allowed' };
+          const title = clip(c.title, 80).trim();
+          const target = Math.round(c.target ?? 0), reward = Math.round(c.reward ?? 0);
+          if (title.length < 3 || !['favors', 'items', 'events', 'rides'].includes(c.metric ?? '') || !(target >= 1 && target <= 100) || !(reward >= 1 && reward <= 1000) || !(c.endAt && c.startAt && c.endAt > c.startAt)) return { error: 'Please check the details.' };
+          if (c.partnerId && !get().partners.some((p) => p.id === c.partnerId)) return { error: 'Please check the details.' };
+          const x: Challenge = { id: c.id || uid('ch'), title, about: clip(c.about ?? '', 300).trim(), partnerId: c.partnerId || undefined, metric: c.metric!, target, reward, startAt: c.startAt, endAt: c.endAt, active: c.active ?? true, joined: [], claimed: [] };
+          set((s) => {
+            const old = s.challenges.find((y) => y.id === x.id);
+            return { challenges: old ? s.challenges.map((y) => (y.id === x.id ? { ...x, joined: old.joined, claimed: old.claimed } : y)) : [x, ...s.challenges] };
+          });
+          return {};
+        },
+        joinChallenge: (id) => {
+          const me = meUser();
+          const c = get().challenges.find((x) => x.id === id);
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          if (!c || !c.active || now() > c.endAt || c.joined.includes(me.id)) return { error: 'Not allowed' };
+          set((s) => ({ challenges: s.challenges.map((x) => (x.id === id ? { ...x, joined: [...x.joined, me.id] } : x)) }));
+          return {};
+        },
+        claimChallenge: (id) => {
+          const me = meUser();
+          const c = get().challenges.find((x) => x.id === id);
+          if (!me || !c || !c.joined.includes(me.id) || c.claimed.includes(me.id) || blockReason(me)) return { error: 'Not allowed' };
+          if (now() > c.endAt + 7 * DAY) return { error: 'This challenge has ended.' };
+          if (challengeProgress(get(), c, me.id) < c.target) return { error: 'Not finished yet.' };
+          set((s) => ({
+            challenges: s.challenges.map((x) => (x.id === id ? { ...x, claimed: [...x.claimed, me.id] } : x)),
+            users: s.users.map((u) => (u.id === me.id ? { ...u, points: u.points + c.reward } : u)),
+            pointsLog: [pe(me.id, c.reward, 'Challenge completed: {title}', { title: c.title }), ...s.pointsLog],
+          }));
+          return {};
+        },
+
+        // ── v4: Group community events (clean-ups, donation drives)
+        createEvent: (e) => {
+          const me = meUser();
+          const br = blockReason(me);
+          if (br || !me || me.role !== 'member') return { error: br ?? 'Not allowed' };
+          const title = clip(e.title, 80).trim(), place = clip(e.place, 80).trim();
+          if (title.length < 3 || place.length < 2 || !['cleanup', 'donation', 'other'].includes(e.kind) || !(e.capacity >= 2 && e.capacity <= 500)) return { error: 'Please check the details.' };
+          if (!(e.at > now() && e.at < now() + 60 * DAY)) return { error: 'Choose a date in the next 60 days.' };
+          if (e.groupId && !inGroup(e.groupId, me.id)) return { error: 'Join this group first.' };
+          if (get().events.filter((x) => x.organizerId === me.id && x.status === 'upcoming').length >= 3) return { error: 'You can organise up to 3 events at a time.' };
+          const ev: CommunityEvent = { id: uid('ev'), organizerId: me.id, kind: e.kind, title, about: clip(e.about, 500).trim(), place, at: e.at, groupId: e.groupId || undefined, capacity: Math.round(e.capacity), createdAt: now(), status: 'upcoming', attendees: [{ userId: me.id, at: now() }] };
+          const g = e.groupId ? get().groups.find((x) => x.id === e.groupId) : undefined;
+          set((s) => ({
+            events: [ev, ...s.events],
+            notifications: [...(g ? g.members.filter((m) => m.status === 'verified' && m.userId !== me.id).map((m) => notify(m.userId, '📅 New event in {group}: “{title}”', `/events/${ev.id}`, 'community', { group: g.name, title })) : []), ...s.notifications],
+          }));
+          return ev.id;
+        },
+        rsvpEvent: (id, going) => {
+          const me = meUser();
+          const ev = get().events.find((x) => x.id === id);
+          if (!me || !ev || ev.status !== 'upcoming' || ev.organizerId === me.id) return { error: 'Not allowed' };
+          if (going) {
+            const br = blockReason(me);
+            if (br || me.role !== 'member') return { error: br ?? 'Not allowed' };
+            if (!inGroup(ev.groupId, me.id) || blockedBetween(me.id, ev.organizerId)) return { error: 'Not allowed' };
+            if (ev.attendees.some((a) => a.userId === me.id)) return {};
+            if (ev.attendees.length >= ev.capacity) return { error: 'This is full.' };
+          }
+          set((s) => ({ events: s.events.map((x) => (x.id === id ? { ...x, attendees: going ? [...x.attendees, { userId: me.id, at: now() }] : x.attendees.filter((a) => a.userId !== me.id) } : x)) }));
+          return {};
+        },
+        markAttendance: (id, userId, attended) => {
+          const ev = get().events.find((x) => x.id === id);
+          if (!ev || ev.organizerId !== get().meId || ev.status !== 'upcoming' || now() < ev.at) return;
+          set((s) => ({ events: s.events.map((x) => (x.id === id ? { ...x, attendees: x.attendees.map((a) => (a.userId === userId ? { ...a, attended } : a)) } : x)) }));
+        },
+        closeEvent: (id) => {
+          const ev = get().events.find((x) => x.id === id);
+          if (!ev || ev.organizerId !== get().meId || ev.status !== 'upcoming') return { error: 'Not allowed' };
+          if (now() < ev.at) return { error: 'You can close the event after it starts.' };
+          set((s) => {
+            const t = now();
+            let users = s.users, pointsLog = s.pointsLog;
+            const came = ev.attendees.filter((a) => a.attended && a.userId !== ev.organizerId);
+            const give = (uidd: string, n: number, label: string) => {
+              const u = users.find((x) => x.id === uidd);
+              const g = u?.verified.id ? Math.min(n, capLeft({ ...s, pointsLog }, uidd, t)) : 0;
+              if (g > 0) { users = users.map((x) => (x.id === uidd ? { ...x, points: x.points + g } : x)); pointsLog = [pe(uidd, g, label, { title: ev.title }), ...pointsLog]; }
+            };
+            for (const a of came) give(a.userId, POINTS.eventAttend, 'Joined the event “{title}”');
+            if (came.length >= 3) give(ev.organizerId, POINTS.eventHost, 'Organised the event “{title}”');
+            return {
+              users, pointsLog,
+              events: s.events.map((x) => (x.id === id ? { ...x, status: 'done' } : x)),
+              notifications: [...came.map((a) => notify(a.userId, 'Thank you for joining “{title}”! 💛', `/events/${id}`, 'community', { title: ev.title })), ...s.notifications],
+            };
+          });
+          return {};
+        },
+        cancelEvent: (id) => {
+          const ev = get().events.find((x) => x.id === id);
+          if (!ev || (ev.organizerId !== get().meId && !isAdmin()) || ev.status !== 'upcoming') return;
+          set((s) => ({
+            events: s.events.map((x) => (x.id === id ? { ...x, status: 'cancelled' } : x)),
+            notifications: [...ev.attendees.filter((a) => a.userId !== ev.organizerId).map((a) => notify(a.userId, '“{title}” was cancelled.', `/events/${id}`, 'community', { title: ev.title })), ...s.notifications],
+          }));
+        },
+
         markNotificationsRead: () => set((s) => ({ notifications: s.notifications.map((n) => (n.userId === s.meId ? { ...n, read: true } : n)) })),
 
         tick: () => {
           const s = get();
           const t = now();
+          // Invite-a-friend: reward both once the new member is Fayda-verified and has finished a first task.
+          for (const u of s.users) {
+            if (!u.invitedBy || u.inviteRewarded || !u.verified.id) continue;
+            const did = s.tasks.some((x) => x.status === 'completed' && (x.posterId === u.id || x.doerId === u.id)) || s.items.some((x) => x.status === 'done' && (x.userId === u.id || x.reservedFor === u.id));
+            if (!did) continue;
+            const inviter = s.users.find((x) => x.id === u.invitedBy);
+            const recent = s.pointsLog.filter((x) => x.userId === u.invitedBy && x.label === 'Invite reward: {name} joined' && t - x.createdAt < 30 * DAY).length;
+            const ok = !!inviter?.verified.id && recent < POINTS.inviteMonthly;
+            set((st) => ({
+              users: st.users.map((x) => (x.id === u.id ? { ...x, inviteRewarded: true, points: x.points + (ok ? POINTS.invite : 0) } : ok && x.id === u.invitedBy ? { ...x, points: x.points + POINTS.invite } : x)),
+              pointsLog: ok ? [pe(u.id, POINTS.invite, 'Welcome bonus: invited by {name}', { name: inviter!.name }), pe(u.invitedBy!, POINTS.invite, 'Invite reward: {name} joined', { name: u.name }), ...st.pointsLog] : st.pointsLog,
+              notifications: ok ? [notify(u.invitedBy!, '🎉 {name} joined with your invite. You both got {n} points!', '/invite', 'points', { name: u.name, n: POINTS.invite }), ...st.notifications] : st.notifications,
+            }));
+          }
           for (const task of s.tasks) {
             if (task.status === 'pending_review' && task.autoApproveAt && t >= task.autoApproveAt) {
               set((s) => settle(s, task, 100, 'No response within 48 hours. Escrow auto-released to the doer. ⏱️'));
@@ -1139,4 +1536,13 @@ export function useNow() {
     return () => clearInterval(i);
   }, []);
   return t + off;
+}
+
+/** How far a member has got in a challenge, counted only inside its dates. */
+export function challengeProgress(s: Pick<State, 'tasks' | 'items' | 'events' | 'rides'>, c: Challenge, userId: string) {
+  const inside = (t?: number) => !!t && t >= c.startAt && t <= c.endAt;
+  if (c.metric === 'favors') return s.tasks.filter((x) => x.currency === 'FREE' && x.status === 'completed' && x.doerId === userId && inside(x.completedAt)).length;
+  if (c.metric === 'items') return s.items.filter((x) => x.userId === userId && x.status === 'done' && inside(x.doneAt)).length;
+  if (c.metric === 'events') return s.events.filter((x) => x.status === 'done' && inside(x.at) && x.attendees.some((a) => a.userId === userId && a.attended)).length;
+  return s.rides.filter((x) => x.driverId === userId && x.currency === 'FREE' && x.status === 'done' && inside(x.departAt)).reduce((a, x) => a + x.bookings.filter((b) => b.status === 'completed').length, 0);
 }

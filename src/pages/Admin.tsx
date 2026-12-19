@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { useMe, useNow, useStore, standing } from '../store';
 import { Avatar, BackBar, Empty, Sheet, Switch, toast } from '../components/ui';
 import { useT } from '../i18n';
-import { ago, money } from '../lib';
-import type { Ad, Charity, Coupon, Partner } from '../types';
+import { CHALLENGE_METRICS, POINTS, ago, money } from '../lib';
+import type { Ad, Challenge, Charity, Coupon, Partner } from '../types';
+import { monthName } from './Community';
 
-type Tab = 'overview' | 'reports' | 'appeals' | 'disputes' | 'groups' | 'members' | 'points' | 'board' | 'partners' | 'coupons' | 'charities' | 'ads';
+type Tab = 'overview' | 'reports' | 'appeals' | 'disputes' | 'groups' | 'members' | 'points' | 'board' | 'care' | 'awards' | 'challenges' | 'events' | 'partners' | 'coupons' | 'charities' | 'ads';
 
 export default function Admin() {
   const me = useMe()!;
@@ -18,7 +19,7 @@ export default function Admin() {
   const pendingAppeals = s.sanctions.filter((x) => x.appeal?.status === 'pending').length;
   const openDisputes = s.disputes.filter((d) => !d.resolved).length;
   const pendingMembers = s.groups.reduce((a, g) => a + g.members.filter((m) => m.status === 'pending').length, 0);
-  const tabs: [Tab, string, number?][] = [['overview', 'Overview'], ['reports', 'Reports', openReports], ['appeals', 'Appeals', pendingAppeals], ['disputes', 'Disputes', openDisputes], ['groups', 'Groups', pendingMembers], ['members', 'Members'], ['points', 'Points'], ['board', 'Give and borrow'], ['partners', 'Partners'], ['coupons', 'Coupons'], ['charities', 'Charities'], ['ads', 'Ads & banners']];
+  const tabs: [Tab, string, number?][] = [['overview', 'Overview'], ['reports', 'Reports', openReports], ['appeals', 'Appeals', pendingAppeals], ['disputes', 'Disputes', openDisputes], ['groups', 'Groups', pendingMembers], ['members', 'Members'], ['care', 'Care checks', s.users.filter((u) => u.careCheck?.status === 'pending').length], ['awards', 'Awards'], ['challenges', 'Challenges'], ['events', 'Events'], ['points', 'Points'], ['board', 'Give and borrow'], ['partners', 'Partners'], ['coupons', 'Coupons'], ['charities', 'Charities'], ['ads', 'Ads & banners']];
   return (
     <div className="page no-tabs wide">
       <BackBar title={t('Admin panel')} />
@@ -31,6 +32,10 @@ export default function Admin() {
       {tab === 'groups' && <Groups />}
       {tab === 'points' && <Points />}
       {tab === 'board' && <BoardAdmin />}
+      {tab === 'care' && <CareChecks />}
+      {tab === 'awards' && <AwardsAdmin />}
+      {tab === 'challenges' && <ChallengesAdmin />}
+      {tab === 'events' && <EventsAdmin />}
       {tab === 'partners' && <Partners />}
       {tab === 'coupons' && <Coupons />}
       {tab === 'charities' && <Charities />}
@@ -254,6 +259,114 @@ function BoardAdmin() {
         </div>
       ); })}
       {!s.items.length && <Empty emoji="🤲" title={t('Nothing here yet')} />}
+    </>
+  );
+}
+
+function CareChecks() {
+  const s = useStore();
+  const t = useT();
+  const list = s.users.filter((u) => u.careCheck);
+  return (
+    <>
+      <p className="small muted">{t('Call both references and check the police clearance certificate before approving. Only verified members can offer childcare or pet care.')}</p>
+      {list.map((u) => (
+        <div key={u.id} className="card col" style={{ gap: 6 }}>
+          <div className="row"><Avatar user={u} size={34} /><b className="grow small">{u.name}</b><span className={`badge ${u.careCheck!.status === 'verified' ? 'b-done' : u.careCheck!.status === 'pending' ? 'b-review' : 'b-dispute'}`}>{t(u.careCheck!.status === 'verified' ? 'Verified' : u.careCheck!.status === 'pending' ? 'Pending' : 'Rejected')}</span></div>
+          {u.careCheck!.refs.map((r) => <span key={r.phone} className="tiny">📞 {r.name} · <a href={`tel:${r.phone}`}>{r.phone}</a></span>)}
+          <span className="tiny">🪪 {t('Police clearance')}: {u.careCheck!.clearance}</span>
+          {u.careCheck!.status === 'pending' && <div className="row" style={{ gap: 8 }}>
+            <button className="btn outline sm grow" onClick={() => { s.decideCareCheck(u.id, false); toast(t('Rejected')); }}>{t('Reject')}</button>
+            <button className="btn primary sm grow" onClick={() => { s.decideCareCheck(u.id, true); toast(t('Verified')); }}>{t('Approve')}</button>
+          </div>}
+        </div>
+      ))}
+      {!list.length && <Empty emoji="🧸" title={t('No applications')} />}
+    </>
+  );
+}
+
+function AwardsAdmin() {
+  const s = useStore();
+  const t = useT();
+  const months = [...new Set(s.nominations.map((n) => n.month))].sort().reverse();
+  const [cite, setCite] = useState('');
+  return (
+    <>
+      <p className="small muted">{t('Pick one winner a month from the nominations. The winner gets {n} points and the award badge, and everyone is told.', { n: POINTS.award })}</p>
+      {months.map((m) => {
+        const won = s.awards.find((a) => a.month === m);
+        const tally = Object.entries(s.nominations.filter((n) => n.month === m).reduce<Record<string, string[]>>((a, n) => ({ ...a, [n.toId]: [...(a[n.toId] ?? []), n.reason] }), {})).sort((a, b) => b[1].length - a[1].length);
+        return (
+          <div key={m} className="card col" style={{ gap: 8 }}>
+            <div className="row between"><b>{monthName(m, t.lang)}</b>{won && <span className="badge b-done">🏆 {s.users.find((u) => u.id === won.userId)?.name}</span>}</div>
+            {tally.map(([uid, reasons]) => { const u = s.users.find((x) => x.id === uid); return (
+              <div key={uid} className="col" style={{ gap: 4, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+                <div className="row"><Avatar user={u} size={28} /><b className="grow small">{u?.name}</b><span className="badge b-open">{t('{n} nominations', { n: reasons.length })}</span></div>
+                {reasons.map((r, i) => <span key={i} className="tiny muted">“{r}”</span>)}
+                {!won && <button className="btn accent sm" disabled={cite.trim().length < 5} onClick={() => { const r = s.pickAward(m, uid, cite); if (r.error) return toast(t(r.error)); setCite(''); toast(t('Winner announced')); }}>🏆 {t('Choose as winner')}</button>}
+              </div>
+            ); })}
+            {!won && <input className="input" maxLength={200} value={cite} onChange={(e) => setCite(e.target.value)} placeholder={t('One line on why they won')} />}
+          </div>
+        );
+      })}
+      {!months.length && <Empty emoji="🏆" title={t('No nominations yet')} />}
+    </>
+  );
+}
+
+function ChallengesAdmin() {
+  const s = useStore();
+  const t = useT();
+  const [edit, setEdit] = useState<{ id?: string; title: string; about: string; partnerId: string; metric: Challenge['metric']; target: string; reward: string; days: string; active: boolean } | null>(null);
+  return (
+    <>
+      <div className="row between"><p className="small muted grow">{t('Partners sponsor challenges. Progress is counted automatically from real activity.')}</p><button className="btn primary sm" onClick={() => setEdit({ title: '', about: '', partnerId: '', metric: 'favors', target: '3', reward: '100', days: '30', active: true })}>+ {t('New challenge')}</button></div>
+      {s.challenges.map((c) => (
+        <div key={c.id} className="card row">
+          <div className="grow col" style={{ gap: 1, minWidth: 0 }}><b className="small ellipsis">{c.title}</b><span className="tiny muted">{t(CHALLENGE_METRICS[c.metric])} · {c.target} · +{c.reward} · {t('{n} joined', { n: c.joined.length })} · {t('{n} claimed', { n: c.claimed.length })}</span></div>
+          <button className="btn outline sm" onClick={() => setEdit({ id: c.id, title: c.title, about: c.about, partnerId: c.partnerId ?? '', metric: c.metric, target: String(c.target), reward: String(c.reward), days: String(Math.max(1, Math.round((c.endAt - c.startAt) / 86400000))), active: c.active })}>{t('Edit')}</button>
+        </div>
+      ))}
+      <Sheet open={!!edit} onClose={() => setEdit(null)}>
+        {edit && <>
+          <h2>{edit.id ? t('Edit challenge') : t('New challenge')}</h2>
+          <Field label={t('Title')}><input className="input" maxLength={80} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></Field>
+          <Field label={t('About')}><textarea className="input" maxLength={300} value={edit.about} onChange={(e) => setEdit({ ...edit, about: e.target.value })} /></Field>
+          <Field label={t('Sponsor')}><select className="input" value={edit.partnerId} onChange={(e) => setEdit({ ...edit, partnerId: e.target.value })}><option value="">{t('Egeza')}</option>{s.partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label={t('Counts')}><select className="input" value={edit.metric} onChange={(e) => setEdit({ ...edit, metric: e.target.value as Challenge['metric'] })}>{Object.entries(CHALLENGE_METRICS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></Field>
+          <div className="form-grid">
+            <Field label={t('Target')}><input className="input" inputMode="numeric" value={edit.target} onChange={(e) => setEdit({ ...edit, target: e.target.value.replace(/\D/g, '') })} /></Field>
+            <Field label={t('Reward (points)')}><input className="input" inputMode="numeric" value={edit.reward} onChange={(e) => setEdit({ ...edit, reward: e.target.value.replace(/\D/g, '') })} /></Field>
+            <Field label={t('Runs for (days)')}><input className="input" inputMode="numeric" value={edit.days} onChange={(e) => setEdit({ ...edit, days: e.target.value.replace(/\D/g, '') })} /></Field>
+          </div>
+          <div className="row" style={{ gap: 10 }}><span className="grow small bold">{t('Active')}</span><Switch on={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label={t('Active')} /></div>
+          <button className="btn primary block" onClick={() => {
+            const old = edit.id ? s.challenges.find((c) => c.id === edit.id) : undefined;
+            const start = old?.startAt ?? s.now();
+            const r = s.saveChallenge({ id: edit.id, title: edit.title, about: edit.about, partnerId: edit.partnerId, metric: edit.metric, target: Number(edit.target), reward: Number(edit.reward), startAt: start, endAt: start + Number(edit.days || 0) * 86400000, active: edit.active });
+            if (r.error) return toast(t(r.error)); setEdit(null); toast(t('Saved'));
+          }}>{t('Save')}</button>
+        </>}
+      </Sheet>
+    </>
+  );
+}
+
+function EventsAdmin() {
+  const s = useStore();
+  const t = useT();
+  return (
+    <>
+      <p className="small muted">{t('Cancel events that break the rules. Attendees are told automatically.')}</p>
+      {s.events.map((e) => { const u = s.users.find((x) => x.id === e.organizerId); return (
+        <div key={e.id} className="card row">
+          <Link to={`/events/${e.id}`} className="grow col" style={{ gap: 1, minWidth: 0 }}><b className="small ellipsis">{e.title}</b><span className="tiny muted">{u?.name} · {t('{n} going', { n: e.attendees.length })} · {t(e.status === 'upcoming' ? 'Upcoming' : e.status === 'done' ? 'Finished' : 'Cancelled')}</span></Link>
+          {e.status === 'upcoming' && <button className="btn danger sm" onClick={() => { s.cancelEvent(e.id); toast(t('Cancelled')); }}>{t('Cancel')}</button>}
+        </div>
+      ); })}
+      {!s.events.length && <Empty emoji="📅" title={t('No events yet')} />}
     </>
   );
 }

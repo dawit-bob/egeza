@@ -6,6 +6,23 @@ Egeza connects people who post local tasks with trusted doers. Every payment is 
 and released only when the work is approved (or automatically after 48 hours). Disputes follow the
 3-tier process from the brief: automated evidence check, in-app mediation, then Egeza Support.
 
+## What's new in v4.0 (second version)
+
+- **Ride sharing and carpooling:** drivers offer seats (one-off or repeating weekdays) as a paid cost share, for points or for free. Riders book seats, and money is held in escrow until the driver finishes the ride. Riders get a full refund if the driver declines or cancels, or if they cancel at least an hour before. Egeza takes no commission on shared rides. Drivers earn points for free rides, and there is a private ride chat.
+- **Companions:** walking, workout and study buddies. The host approves who joins, people meet only in public places, and there is a group chat.
+- **Childcare and pet care with extra verification:** members need two references and a police clearance number, which an admin approves, before they can offer help in this category.
+- **Monthly Kindness Awards:** one nomination per member per month. An admin picks the winner, who gets 200 points, a badge and an announcement.
+- **Sponsored challenges:** partner-backed goals such as "3 free favors this month". Progress is counted from real activity, and members claim the points once.
+- **Community events:** clean-ups, donation drives and get-togethers, open to everyone or to one group. Members RSVP, the organiser confirms who came, and attendees and the organiser earn points.
+- **Invite a friend:** each member has a personal code. Both people get 50 points once the friend is Fayda-verified and finishes a first task. Rewards are capped at 10 invites per 30 days.
+- **Urgent-request mode:** for tasks needed within 6 hours. They are highlighted, shown first, and sent to neighbours in the same area. Each member can post up to 3 a week.
+- **Admin:** new tabs for care checks, awards, challenges and events.
+
+## Roadmap (not built yet)
+
+**Later**
+- Overnight stays and home sharing
+
 ## What's new in v3.0
 
 - **New message:** "Get help. Give help. Build your neighborhood." Escrow and payments are on the smaller line below.
@@ -20,19 +37,6 @@ and released only when the work is approved (or automatically after 48 hours). D
 - **Notifications:** push (browser notifications) and SMS preferences, per topic.
 - **Admin:** new tabs for disputes, groups and address checks, points ledger and adjustments, and the board.
 - **Points rules:** +10 for a free favor and +5 for giving or lending an item. The same daily cap, per-pair limit and Fayda requirement apply.
-
-## Roadmap (not built yet)
-
-**Second version**
-- Ride sharing and carpooling
-- Companions (walks, workouts, study buddies)
-- Childcare and pet care with extra verification
-- Monthly Kindness Awards, nominations and sponsored challenges
-- Group community events
-- Invite-a-friend rewards and an urgent-request mode
-
-**Later**
-- Overnight stays and home sharing
 
 ## What's new in v2.0
 - **Fayda ID verification at sign-up** (simulated): 12-digit FAN + one-time code. One Fayda ID per account; only the last 4 digits and a one-way fingerprint are stored. Members can't use the app until verified.

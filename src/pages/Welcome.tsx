@@ -3,7 +3,7 @@ import { ShieldCheck, Sparkles, Wallet, ChevronRight, BadgeCheck, Gift } from 'l
 import { useStore } from '../store';
 import { Avatar, DownloadApk, LangSwitcher, Logo, Sheet, UserRating } from '../components/ui';
 import { useT } from '../i18n';
-import { CATEGORIES } from '../lib';
+import { CATEGORIES, POINTS } from '../lib';
 
 const DEMO_IDS = ['u_luna', 'u_abel', 'u_hanna', 'u_yonas', 'u_support', 'u_admin'];
 
@@ -15,6 +15,7 @@ export default function Welcome() {
   const [name, setName] = useState('');
   const [area, setArea] = useState('Bole, Addis Ababa');
   const [skills, setSkills] = useState<string[]>([]);
+  const [invite, setInvite] = useState(() => new URLSearchParams(window.location.search).get('invite') ?? (window.location.hash.match(/invite=([\w-]+)/)?.[1] ?? ''));
   const t = useT();
 
   const roleHint: Record<string, string> = {
@@ -83,7 +84,8 @@ export default function Welcome() {
             ))}
           </div>
         </div>
-        <button className="btn primary block" disabled={name.trim().length < 2} onClick={() => register(name.trim(), area.trim(), skills)}>{t('Continue')}</button>
+        <div className="field"><label>{t('Invite code')} <span className="muted small">({t('optional')})</span></label><input className="input" maxLength={20} value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="EGZ-XXXXX" /><span className="tiny muted">{t('You and your friend each get {n} points after your first task.', { n: POINTS.invite })}</span></div>
+        <button className="btn primary block" disabled={name.trim().length < 2} onClick={() => register(name.trim(), area.trim(), skills, invite)}>{t('Continue')}</button>
         <p className="tiny muted center">{t('Next, you’ll verify with your Fayda ID.')}</p>
       </Sheet>
     </div>
