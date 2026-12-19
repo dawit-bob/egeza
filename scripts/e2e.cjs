@@ -22,7 +22,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
   // Overflow check
   const overflow = async (n) => { const o = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (o > 1) errs.push(`horizontal overflow ${o}px on ${n}`); };
   await p.goto(BASE); await shot('01-welcome'); await overflow('welcome');
-  await p.locator('.option').first().click(); await shot('02-explore'); await overflow('explore');
+  await p.locator('.demo-btn').click(); await p.locator('.sheet .option').first().click(); await shot('02-explore'); await overflow('explore');
   await p.goto(BASE + '#/post'); await p.waitForTimeout(300); await p.locator('.option').nth(6).click();
   await p.fill('input.input', 'Wash windows of 3 rooms'); await shot('03-post1'); await overflow('post1');
   await p.locator('.sticky-actions .btn.primary').click(); await shot('03b-post2'); await p.locator('.sticky-actions .btn.primary').click();

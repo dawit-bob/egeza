@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { ShieldCheck, Sparkles, Wallet, ChevronRight, BadgeCheck, Gift } from 'lucide-react';
+import { ShieldCheck, Sparkles, Wallet, ChevronRight, BadgeCheck, Gift, PlayCircle } from 'lucide-react';
 import { useStore } from '../store';
 import { Avatar, DownloadApk, LangSwitcher, Logo, Sheet, UserRating } from '../components/ui';
 import { useT } from '../i18n';
 import { CATEGORIES, POINTS } from '../lib';
 
-const DEMO_IDS = ['u_luna', 'u_abel', 'u_hanna', 'u_yonas', 'u_support', 'u_admin'];
+const DEMO_MEMBERS = ['u_luna', 'u_abel', 'u_hanna', 'u_yonas'];
+const DEMO_TEAM = ['u_support', 'u_admin'];
 
 export default function Welcome() {
   const users = useStore((s) => s.users);
   const login = useStore((s) => s.login);
   const register = useStore((s) => s.register);
   const [open, setOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [name, setName] = useState('');
   const [area, setArea] = useState('Bole, Addis Ababa');
   const [skills, setSkills] = useState<string[]>([]);
@@ -38,8 +40,15 @@ export default function Welcome() {
         <p className="tiny muted row" style={{ position: 'relative', zIndex: 1, gap: 6 }}><ShieldCheck size={14} /> {t('Payments are held safely in escrow until the job is done.')}</p>
       </div>
 
-      <button className="btn primary block" onClick={() => setOpen(true)}>{t('Create my account')}</button>
+      <div className="col" style={{ gap: 8 }}>
+        <button className="btn primary block" onClick={() => setOpen(true)}>{t('Create my account')}</button>
+        <button className="btn outline block demo-btn" onClick={() => setDemoOpen(true)}><PlayCircle size={18} /> {t('Try the demo')}</button>
+        <span className="tiny muted center">{t('No sign-up needed. Look around with sample accounts.')}</span>
+      </div>
       <DownloadApk />
+
+      </div>
+      <div className="welcome-right col" style={{ gap: 10 }}>
 
       <div className="col" style={{ gap: 10 }}>
         {[
@@ -57,21 +66,27 @@ export default function Welcome() {
       </div>
 
       </div>
-      <div className="welcome-right col" style={{ gap: 10 }}>
-        <div className="section-title">{t('Or try a demo account')}</div>
-        {users.filter((u) => DEMO_IDS.includes(u.id)).map((u) => (
-          <button key={u.id} className="option" onClick={() => login(u.id)}>
-            <Avatar user={u} size={42} />
-            <div className="grow col" style={{ gap: 2 }}>
-              <b>{u.name}</b>
-              <span className="small muted">{roleHint[u.id] ? t(roleHint[u.id]) : u.location}</span>
-              {u.role === 'member' && <UserRating userId={u.id} />}
-            </div>
-            <ChevronRight size={18} color="var(--muted)" />
-          </button>
-        ))}
-      </div>
 
+      <Sheet open={demoOpen} onClose={() => setDemoOpen(false)}>
+        <h2>{t('Try the demo')}</h2>
+        <p className="small muted">{t('Pick a sample account to explore Egeza. Demo data stays on this device, and you can reset it any time from Account.')}</p>
+        {[{ title: 'Neighbours', ids: DEMO_MEMBERS }, { title: 'Egeza team', ids: DEMO_TEAM }].map((g) => (
+          <div key={g.title} className="col" style={{ gap: 8 }}>
+            <div className="section-title">{t(g.title)}</div>
+            {users.filter((u) => g.ids.includes(u.id)).map((u) => (
+              <button key={u.id} className="option" onClick={() => { setDemoOpen(false); login(u.id); }}>
+                <Avatar user={u} size={42} />
+                <div className="grow col" style={{ gap: 2 }}>
+                  <b>{u.name}</b>
+                  <span className="small muted">{roleHint[u.id] ? t(roleHint[u.id]) : u.location}</span>
+                  {u.role === 'member' && <UserRating userId={u.id} />}
+                </div>
+                <ChevronRight size={18} color="var(--muted)" />
+              </button>
+            ))}
+          </div>
+        ))}
+      </Sheet>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <h2>{t('Join Egeza')}</h2>
         <div className="field"><label>{t('Full name')}</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('e.g. Luna Solomon')} autoFocus /></div>

@@ -279,7 +279,7 @@ export function DownloadApk({ compact = false, banner = false }: { compact?: boo
       <a className={`btn accent block ${compact ? 'sm' : ''}`} href={APK_URL} download="Egeza.apk" rel="noopener">
         <Download size={18} /> {t('Download the Android app (APK)')}
       </a>
-      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '4.1', mb: 2.2 })}</span>
+      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '4.1.1', mb: 2.2 })}</span>
       {isIOS() && <span className="tiny muted center"><Smartphone size={12} /> {t('On iPhone, use the web app: tap Share, then Add to Home Screen.')}</span>}
     </div>
   );

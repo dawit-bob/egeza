@@ -91,7 +91,7 @@ export function Account() {
       <p className="tiny muted center">{t('Fast-forward lets you see the 48h auto-approval and the 12h/24h dispute escalation timers in action.')}</p>
 
       <button className="btn outline block" onClick={() => { s.logout(); nav('/'); }}><LogOut size={18} /> {t('Log out')}</button>
-      <p className="tiny muted center">Egeza v4.1 · {t('Get help.')} {t('Give help.')}</p>
+      <p className="tiny muted center">Egeza v4.1.1 · {t('Get help.')} {t('Give help.')}</p>
 
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)}>
         <h2>{t('Switch account')}</h2>

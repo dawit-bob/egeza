@@ -1297,4 +1297,9 @@ export const DICT: Record<string, [string, string]> = {
   'Reset': ['ዳግም አስጀምር', 'Haaromsi'],
   'Show {n} tasks': ['{n} ስራዎችን አሳይ', 'Hojiiwwan {n} agarsiisi'],
   'Clear filters': ['ማጣሪያዎችን አጽዳ', 'Calallii haqi'],
+  'Try the demo': ['ማሳያውን ይሞክሩ', 'Agarsiisa yaali'],
+  'No sign-up needed. Look around with sample accounts.': ['መመዝገብ አያስፈልግም። በናሙና መለያዎች ይጎብኙ።', 'Galmaa’uun hin barbaachisu. Herrega fakkeenyaatiin ilaali.'],
+  'Pick a sample account to explore Egeza. Demo data stays on this device, and you can reset it any time from Account.': ['Egezaን ለማሰስ የናሙና መለያ ይምረጡ። የማሳያ መረጃው በዚህ መሣሪያ ላይ ይቆያል፤ በማንኛውም ጊዜ ከመለያ ገጽ ዳግም ማስጀመር ይችላሉ።', 'Egeza qorachuuf herrega fakkeenyaa tokko fili. Daataan agarsiisaa meeshaa kana irra tura, yeroo barbaadde Herrega irraa haaromsuu dandeessa.'],
+  'Neighbours': ['ጎረቤቶች', 'Ollaa'],
+  'Egeza team': ['የEgeza ቡድን', 'Garee Egeza'],
 };

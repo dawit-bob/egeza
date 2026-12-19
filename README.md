@@ -13,6 +13,7 @@ and released only when the work is approved (or automatically after 48 hours). D
 - **Simple filters:** one row of chips (All, Paid, Points, Free favor, Near me) plus a Filters sheet for category, place and sort, with a clear "Show N tasks" button.
 - **Tidier Account page:** the menu is grouped into Money and rewards, Community, and Account and safety.
 - **Less clutter:** the APK download strip can be dismissed, and the first tab is now called Home.
+- **Demo button (4.1.1):** the welcome screen no longer lists the sample accounts. Visitors tap **Try the demo** to see them, grouped into Neighbours and the Egeza team.
 - Branding unchanged: same logo and colours (#00BCD4, #FFC107, #FAF9F6). Fully translated into English, Amharic and Afaan Oromoo.
 
 ## What's new in v4.0 (second version)
