@@ -1,7 +1,7 @@
 export type Params = Record<string, string | number>;
 
 export type Role = 'member' | 'support' | 'admin';
-export type Currency = 'ETB' | 'PTS';
+export type Currency = 'ETB' | 'PTS' | 'FREE';
 
 export interface User {
   id: string;
@@ -20,6 +20,7 @@ export interface User {
   places: Place[]; // opt-in frequent places
   privacy: { savePlaces: boolean; shareLocation: boolean };
   trustedContact?: { name: string; phone: string } | null;
+  notify?: { push: boolean; sms: boolean; kinds: string[] };
 }
 
 export interface Place { id: string; label: string; area: string; emoji: string }
@@ -32,7 +33,7 @@ export type TaskStatus =
   | 'completed' // escrow released
   | 'cancelled';
 
-export type EscrowStatus = 'held' | 'locked' | 'released' | 'refunded' | 'split';
+export type EscrowStatus = 'held' | 'locked' | 'released' | 'refunded' | 'split' | 'none';
 
 export interface Offer {
   id: string;
@@ -70,7 +71,9 @@ export interface Task {
   startedAt?: number; // doer checked in and started work
   startGeo?: { lat: number; lng: number; accuracy: number } | null;
   cancelRequest?: { by: string; at: number; fee: number } | null; // poster cancelled after accepting a doer
-  tripId?: string; // request made on someone's "heading out" trip
+  tripId?: string; // request made on someone's "heading my way" trip
+  tripKind?: 'pickup' | 'dropoff';
+  groupId?: string; // visible only to members of this group
   pointsAwarded?: boolean;
   createdAt: number;
   acceptedAt?: number;
@@ -124,7 +127,7 @@ export interface Notification {
   link: string;
   createdAt: number;
   read: boolean;
-  kind: 'escrow' | 'task' | 'offer' | 'dispute' | 'message' | 'review' | 'safety' | 'points';
+  kind: 'escrow' | 'task' | 'offer' | 'dispute' | 'message' | 'review' | 'safety' | 'points' | 'community';
 }
 
 export interface Transaction {
@@ -177,3 +180,15 @@ export interface Trip {
   createdAt: number; status: 'open' | 'closed';
 }
 export interface LiveShare { id: string; taskId: string; userId: string; contactName: string; contactPhone: string; createdAt: number; expiresAt: number; active: boolean }
+
+export interface Group {
+  id: string; name: string; kind: 'building' | 'neighborhood'; area: string; about: string; createdAt: number;
+  members: { userId: string; unit: string; status: 'pending' | 'verified' | 'rejected'; at: number }[];
+}
+export interface BoardItem {
+  id: string; userId: string; kind: 'give' | 'lend'; title: string; description: string; category: string; area: string;
+  photo?: string; groupId?: string; createdAt: number;
+  status: 'available' | 'reserved' | 'done';
+  requests: { userId: string; message: string; at: number }[];
+  reservedFor?: string; returnBy?: number; returned?: boolean; pointsAwarded?: boolean;
+}

@@ -22,15 +22,15 @@ export function Trips() {
   const others = s.trips.filter((x) => x.userId !== me.id && x.status === 'open' && x.leavingAt + 6 * HOUR > now && !blockedWith(me.blocked, s.users.find((u) => u.id === x.userId), me.id));
   return (
     <div className="page no-tabs">
-      <BackBar title={t('Heading out')} right={<button className="icon-btn" aria-label={t('Post a trip')} onClick={() => setOpen(true)}><Plus size={20} /></button>} />
-      <p className="small muted">{t('Neighbours going to the shop, market or office can bring things back for you. Ask, agree a price, and pay safely through escrow.')}</p>
+      <BackBar title={t('Heading my way')} right={<button className="icon-btn" aria-label={t('Post a trip')} onClick={() => setOpen(true)}><Plus size={20} /></button>} />
+      <p className="small muted">{t('Post where you’re going. Neighbours on your route can ask you to pick something up or drop something off. Payment is held safely in escrow.')}</p>
       <button className="hero row" style={{ padding: 16, width: '100%', textAlign: 'left' }} onClick={() => setOpen(true)}>
         <Car size={26} color="var(--primary-dark)" style={{ position: 'relative', zIndex: 1 }} />
-        <div className="grow col" style={{ gap: 2, position: 'relative', zIndex: 1 }}><b>{t('I’m heading out')}</b><span className="small muted">{t('Let neighbours know where you’re going')}</span></div>
+        <div className="grow col" style={{ gap: 2, position: 'relative', zIndex: 1 }}><b>{t('I’m heading somewhere')}</b><span className="small muted">{t('Let neighbours know where you’re going')}</span></div>
       </button>
       {mine.length > 0 && <div className="section-title">{t('My trips')}</div>}
       <div className="grid">{mine.map((x) => <TripCard key={x.id} trip={x} />)}</div>
-      <div className="section-title">{t('Neighbours heading out')}</div>
+      <div className="section-title">{t('Neighbours heading your way')}</div>
       <div className="grid">{others.map((x) => <TripCard key={x.id} trip={x} />)}</div>
       {!others.length && <Empty emoji="🚶" title={t('No trips right now')} text={t('Check back later or post your own.')} />}
       <TripSheet open={open} onClose={() => setOpen(false)} onDone={(id) => nav(`/trips/${id}`)} />
@@ -89,6 +89,7 @@ export function TripDetail() {
   const [details, setDetails] = useState('');
   const [price, setPrice] = useState('150');
   const [method, setMethod] = useState('telebirr');
+  const [kind, setKind] = useState<'pickup' | 'dropoff'>('pickup');
   if (!trip) return <div className="page no-tabs"><BackBar /><Empty emoji="🤷" title={t('Trip not found')} /></div>;
   const owner = s.users.find((u) => u.id === trip.userId)!;
   const mineTrip = trip.userId === me.id;
@@ -108,7 +109,7 @@ export function TripDetail() {
       {reqs.map((x) => { const who = s.users.find((u) => u.id === x.posterId); return (
         <div key={x.id} className="card col" style={{ gap: 8 }}>
           <div className="row"><Avatar user={who} size={30} /><b className="grow small">{x.title}</b><StatusBadge status={x.status} /></div>
-          <span className="small muted">{who?.name} · {money(x.budget)}</span>
+          <span className="small muted">{x.tripKind === 'dropoff' ? `📦 ${t('Drop-off')}` : `🛍️ ${t('Pickup')}`} · {who?.name} · {money(x.budget)}</span>
           <div className="row" style={{ gap: 8 }}>
             <Link to={`/task/${x.id}`} className="btn outline sm grow">{t('View')}</Link>
             {mineTrip && x.status === 'open' && <button className="btn primary sm grow" onClick={() => { const r = s.acceptTripRequest(x.id); if (r.error) return toast(t(r.error)); toast(t('Accepted. Payment is secured in escrow.')); }}>{t('Accept')}</button>}
@@ -122,12 +123,17 @@ export function TripDetail() {
       </div>
       <Sheet open={ask} onClose={() => setAsk(false)}>
         <h2>{t('What do you need?')}</h2>
+        <div className="seg">
+          <button className={kind === 'pickup' ? 'on' : ''} onClick={() => setKind('pickup')}>🛍️ {t('Pick up for me')}</button>
+          <button className={kind === 'dropoff' ? 'on' : ''} onClick={() => setKind('dropoff')}>📦 {t('Drop off for me')}</button>
+        </div>
+        <span className="tiny muted">{kind === 'pickup' ? t('They buy or collect something on the way and bring it to you.') : t('They take something from you and drop it at a place on their route.')}</span>
         <div className="field"><label>{t('Item')}</label><input className="input" maxLength={80} value={item} onChange={(e) => setItem(e.target.value)} placeholder={t('e.g. 2 kg sugar and bread')} /></div>
         <div className="field"><label>{t('Details')} <span className="muted small">({t('optional')})</span></label><textarea className="input" maxLength={500} value={details} onChange={(e) => setDetails(e.target.value)} placeholder={t('Brand, budget for the items, where to drop off…')} /></div>
         <div className="field"><label>{t('Amount to hold in escrow (ETB)')}</label><input className="input" inputMode="decimal" maxLength={9} value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ''))} /><span className="tiny muted">{t('Include the cost of the items plus a thank-you for the delivery.')}</span></div>
         <div className="col" style={{ gap: 6 }}>{PAYMENT_METHODS.map((m) => <button key={m.id} className={`option ${method === m.id ? 'on' : ''}`} onClick={() => setMethod(m.id)}><span className="radio" /><b className="grow">{t(m.label)}</b></button>)}</div>
         <button className="btn primary block" disabled={item.trim().length < 3 || p < 50} onClick={() => {
-          const r = s.postTask({ title: item.trim(), description: details.trim(), category: 'delivery', location: trip.area, remote: false, dueDate: trip.leavingAt + 3 * HOUR, budget: p, paymentMethod: method, requiresPhoto: false, tripId: trip.id });
+          const r = s.postTask({ title: item.trim(), description: details.trim(), category: 'delivery', location: trip.area, remote: false, dueDate: trip.leavingAt + 3 * HOUR, budget: p, paymentMethod: method, requiresPhoto: false, tripId: trip.id, tripKind: kind });
           if (typeof r === 'object') return toast(t(r.error));
           toast(t('Request sent. {amount} is held in escrow.', { amount: money(p) })); setAsk(false); setItem(''); setDetails('');
         }}>{t('Pay {amount} & ask', { amount: money(p) })}</button>

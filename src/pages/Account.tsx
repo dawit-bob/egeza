@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Wallet as WalletIcon, ShieldCheck, FastForward, RotateCcw, Users, Headset, Pencil, ArrowUpFromLine, Download, Gift, Shield, Car, LayoutDashboard, Building2, HandHeart, Settings2 } from 'lucide-react';
 import { SafetyActions } from './Safety';
 import { ratingOf, useMe, useNow, useStore } from '../store';
-import { Avatar, BackBar, DownloadApk, Empty, LangPicker, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, toast } from '../components/ui';
+import { Avatar, BackBar, DownloadApk, Empty, LangPicker, LangSwitcher, Sheet, Stars, StandingBanner, UserRating, Switch, kindnessBadges, toast } from '../components/ui';
 import { useT } from '../i18n';
-import { PAYMENT_METHODS, ago, amt, money, monthYear } from '../lib';
+import { MIN_REVIEWS, NOTIFY_KINDS, PAYMENT_METHODS, ago, amt, money, monthYear } from '../lib';
 import { useInstallPrompt } from '../pwa';
 
 function Item({ to, icon, label, right, onClick }: { to?: string; icon: React.ReactNode; label: string; right?: React.ReactNode; onClick?: () => void }) {
@@ -23,7 +23,6 @@ export function Account() {
   const install = useInstallPrompt();
   const t = useT();
   const done = s.tasks.filter((x) => x.doerId === me.id && x.status === 'completed').length;
-  const posted = s.tasks.filter((x) => x.posterId === me.id).length;
   const unread = s.notifications.filter((n) => n.userId === me.id && !n.read).length;
   const tier3 = s.disputes.filter((d) => d.tier === 3 && !d.resolved).length;
 
@@ -43,8 +42,8 @@ export function Account() {
           {me.verified.id ? <span className="badge b-open"><ShieldCheck size={12} /> {t('Fayda verified')}</span> : <span className="badge b-muted">{t('ID not verified')}</span>}
         </div>
         <div className="row" style={{ width: '100%', marginTop: 8 }}>
-          <div className="stat center"><div className="v">{posted}</div><div className="tiny muted bold">{t('Posted')}</div></div>
-          <div className="stat center"><div className="v">{done}</div><div className="tiny muted bold">{t('Completed')}</div></div>
+          <div className="stat center"><div className="v">🎁 {me.points}</div><div className="tiny muted bold">{t('Points')}</div></div>
+          <div className="stat center"><div className="v">🤝 {kindnessBadges(s, me).helped}</div><div className="tiny muted bold">{t('Neighbors helped')}</div></div>
           <div className="stat center"><div className="v">{money(me.wallet).replace('ETB ', '')}</div><div className="tiny muted bold">{t('ETB wallet')}</div></div>
         </div>
       </div>
@@ -52,7 +51,9 @@ export function Account() {
       <div className="card" style={{ paddingTop: 6, paddingBottom: 6 }}>
         <Item to="/wallet" icon={<WalletIcon size={19} />} label={t('Wallet & payouts')} right={<span className="small muted">{money(me.wallet)}</span>} />
         {me.role === 'member' && <Item to="/rewards" icon={<Gift size={19} />} label={t('Egeza points')} right={<span className="badge b-review">{t('{n} pts', { n: me.points })}</span>} />}
-        {me.role === 'member' && <Item to="/trips" icon={<Car size={19} />} label={t('Heading out')} />}
+        {me.role === 'member' && <Item to="/trips" icon={<Car size={19} />} label={t('Heading my way')} />}
+        <Item to="/groups" icon={<Building2 size={19} />} label={t('My neighborhood')} />
+        <Item to="/board" icon={<HandHeart size={19} />} label={t('Give and borrow')} />
         <Item to="/safety" icon={<Shield size={19} />} label={t('Safety & privacy')} />
         {me.role === 'admin' && <Item to="/admin" icon={<LayoutDashboard size={19} />} label={t('Admin panel')} right={openReports ? <span className="badge b-dispute">{openReports}</span> : null} />}
         <Item to="/notifications" icon={<Bell size={19} />} label={t('Notifications')} right={unread ? <span className="badge b-dispute">{unread}</span> : null} />
@@ -77,11 +78,11 @@ export function Account() {
       <p className="tiny muted center">{t('Fast-forward lets you see the 48h auto-approval and the 12h/24h dispute escalation timers in action.')}</p>
 
       <button className="btn outline block" onClick={() => { s.logout(); nav('/'); }}><LogOut size={18} /> {t('Log out')}</button>
-      <p className="tiny muted center">Egeza v2.0 · {t('Get help.')} {t('Give help.')}</p>
+      <p className="tiny muted center">Egeza v3.0 · {t('Get help.')} {t('Give help.')}</p>
 
       <Sheet open={switchOpen} onClose={() => setSwitchOpen(false)}>
         <h2>{t('Switch account')}</h2>
-        {s.users.map((u) => (
+        {s.users.filter((u) => ['u_luna', 'u_abel', 'u_hanna', 'u_yonas', 'u_support', 'u_admin', me.id].includes(u.id)).map((u) => (
           <button key={u.id} className={`option ${u.id === me.id ? 'on' : ''}`} onClick={() => { s.login(u.id); setSwitchOpen(false); nav('/'); toast(t('Now using {name}', { name: u.name })); }}>
             <Avatar user={u} size={38} /><div className="grow col" style={{ gap: 1 }}><b>{u.name}</b><span className="tiny muted">{u.role === 'support' ? t('Egeza Support') : u.role === 'admin' ? t('Egeza Admin') : u.location}</span></div>
           </button>
@@ -181,17 +182,58 @@ export function Notifications() {
   const list = all.filter((n) => n.userId === me.id);
   const markRead = useStore((s) => s.markNotificationsRead);
   const t = useT();
-  const icon: Record<string, string> = { escrow: '🔒', task: '📋', offer: '🤝', dispute: '⚖️', message: '💬', review: '⭐', safety: '🛡️', points: '🎁' };
+  const [settings, setSettings] = useState(false);
   return (
     <div className="page no-tabs">
-      <BackBar title={t('Notifications')} right={<button className="small bold" style={{ color: 'var(--primary-dark)' }} onClick={markRead}>{t('Mark all read')}</button>} />
+      <BackBar title={t('Notifications')} right={<button className="icon-btn" aria-label={t('Notification settings')} onClick={() => setSettings(true)}><Settings2 size={19} /></button>} />
+      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="small bold" style={{ color: 'var(--primary-dark)' }} onClick={markRead}>{t('Mark all read')}</button></div>
       {list.map((n) => (
         <Link key={n.id} to={n.link} className="card row" style={{ background: n.read ? '#fff' : 'var(--primary-soft)', padding: 14 }} onClick={() => useStore.setState((s) => ({ notifications: s.notifications.map((x) => (x.id === n.id ? { ...x, read: true } : x)) }))}>
-          <div className="cat-emoji" style={{ background: '#fff' }}>{icon[n.kind]}</div>
+          <div className="cat-emoji" style={{ background: '#fff' }}>{NOTIFY_ICON[n.kind]}</div>
           <div className="grow col" style={{ gap: 2 }}><span className="small" style={{ fontWeight: n.read ? 600 : 800 }}>{t(n.text, n.params)}</span><span className="tiny muted">{ago(n.createdAt, now, t)}</span></div>
         </Link>
       ))}
       {!list.length && <Empty emoji="🔔" title={t("You're all caught up")} />}
+      <Sheet open={settings} onClose={() => setSettings(false)}><NotifySettings /></Sheet>
+    </div>
+  );
+}
+
+export const NOTIFY_ICON: Record<string, string> = { escrow: '🔒', task: '📋', offer: '🤝', dispute: '⚖️', message: '💬', review: '⭐', safety: '🛡️', points: '🎁', community: '🏘️' };
+const NOTIFY_LABEL: Record<string, string> = { task: 'Task updates', offer: 'Offers', escrow: 'Payments and escrow', message: 'Messages', dispute: 'Disputes', review: 'Ratings', safety: 'Safety alerts', points: 'Points and rewards', community: 'Neighborhood and board' };
+
+function SwitchRow({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <div className="row" style={{ gap: 10 }}><span className="grow small bold">{label}</span><Switch on={on} onChange={onChange} label={label} /></div>;
+}
+
+export function NotifySettings() {
+  const me = useMe()!;
+  const setNotify = useStore((s) => s.setNotify);
+  const t = useT();
+  const n = me.notify ?? { push: false, sms: true, kinds: NOTIFY_KINDS };
+  const supported = typeof window !== 'undefined' && 'Notification' in window;
+  const turnPush = async (on: boolean) => {
+    if (!on) return setNotify({ push: false });
+    if (!supported) return toast(t('This browser does not support push notifications.'));
+    const p = await window.Notification.requestPermission();
+    if (p !== 'granted') return toast(t('Allow notifications in your browser settings first.'));
+    setNotify({ push: true });
+    toast(t('Push notifications are on'));
+  };
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <h2>{t('Notification settings')}</h2>
+      <div className="card flat col" style={{ gap: 10 }}>
+        <SwitchRow on={n.push} onChange={turnPush} label={t('Push notifications on this phone')} />
+        <SwitchRow on={n.sms} onChange={(v) => setNotify({ sms: v })} label={t('SMS for important updates')} />
+        <span className="tiny muted">{t('SMS goes to your verified phone for payments, safety alerts and disputes.')}</span>
+      </div>
+      <div className="section-title" style={{ marginTop: 4 }}>{t('Tell me about')}</div>
+      <div className="card flat col" style={{ gap: 10 }}>
+        {NOTIFY_KINDS.map((k) => (
+          <SwitchRow key={k} on={n.kinds.includes(k)} label={`${NOTIFY_ICON[k]} ${t(NOTIFY_LABEL[k])}`} onChange={(v) => { if (k === 'safety' && !v) return toast(t('Safety alerts are always on.')); setNotify({ kinds: v ? [...n.kinds, k] : n.kinds.filter((x) => x !== k) }); }} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -206,6 +248,7 @@ export function UserProfile() {
   const reviews = s.reviews.filter((r) => r.toId === u.id);
   const r = ratingOf(s.reviews, u.id);
   const done = s.tasks.filter((x) => x.doerId === u.id && x.status === 'completed').length;
+  const kb = kindnessBadges(s, u);
   return (
     <div className="page no-tabs">
       <BackBar title="" />
@@ -213,13 +256,25 @@ export function UserProfile() {
         <Avatar user={u} size={88} />
         <h1>{u.name}</h1>
         <span className="muted">{u.location} · {t('joined {date}', { date: monthYear(u.joinedAt, t.lang) })}</span>
-        <div className="row" style={{ gap: 6 }}>{r.count ? <><Stars value={r.avg} size={18} /><b>{r.avg.toFixed(1)}</b><span className="muted">({t('{n} reviews', { n: r.count })})</span></> : <span className="muted">{t('No reviews yet')}</span>}</div>
+        <div className="row" style={{ gap: 6 }}>{r.count >= MIN_REVIEWS ? <><Stars value={r.avg} size={18} /><b>{r.avg.toFixed(1)}</b><span className="muted">({t('{n} reviews', { n: r.count })})</span></> : <span className="badge b-review">✨ {t('New')}</span>}</div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
           {u.verified.phone && <span className="badge b-open"><ShieldCheck size={12} /> {t('Phone')}</span>}
           {u.verified.id && <span className="badge b-open"><ShieldCheck size={12} /> {t('Fayda verified')}</span>}
-          {done > 0 && <span className="badge b-progress">🏅 {t('{n} tasks done', { n: done })}</span>}
         </div>
       </div>
+      {u.role === 'member' && (
+        <div className="stat-row">
+          <div className="stat"><b>🎁 {u.points}</b><span>{t('Points')}</span></div>
+          <div className="stat"><b>🤝 {kb.helped}</b><span>{t('Neighbors helped')}</span></div>
+          <div className="stat"><b>✅ {kb.tasksDone}</b><span>{t('Tasks done')}</span></div>
+        </div>
+      )}
+      {kb.badges.length > 0 && (
+        <>
+          <div className="section-title">{t('Kindness badges')}</div>
+          <div className="badge-wall">{kb.badges.map(([e, l]) => <div key={l} className="kb"><span>{e}</span><b>{t(l)}</b></div>)}</div>
+        </>
+      )}
       {u.role === 'member' && <SafetyActions userId={u.id} />}
       {u.bio && <div className="card"><p style={{ lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{u.bio}</p></div>}
       {u.skills.length > 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{u.skills.map((k) => <span key={k} className="chip">{k}</span>)}</div>}

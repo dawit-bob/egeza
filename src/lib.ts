@@ -6,9 +6,16 @@ export const TIER2_HOURS = 24;
 export const HOUR = 3600_000;
 export const MAX_AMOUNT = 1_000_000; // ETB, per task / transaction
 
-export const CATEGORIES = [
+export const CATEGORIES: { id: string; label: string; emoji: string; hint?: string; community?: boolean }[] = [
+  // Community categories
+  { id: 'rides', label: 'Rides and carpool', emoji: '🚗', community: true },
+  { id: 'delivery', label: 'Errands and drop-offs', emoji: '🛍️', community: true },
+  { id: 'borrow', label: 'Borrow and give', emoji: '🤲', hint: 'Clothes, tools, baby items', community: true },
+  { id: 'company', label: 'Company', emoji: '🚶', hint: 'Walks, workouts, study buddy', community: true },
+  { id: 'care', label: 'Childcare and pet care', emoji: '🧸', community: true },
+  { id: 'food', label: 'Food and groceries', emoji: '🥗', community: true },
+  // Services
   { id: 'cleaning', label: 'Cleaning', emoji: '🧽' },
-  { id: 'delivery', label: 'Delivery & errands', emoji: '🛵' },
   { id: 'moving', label: 'Moving', emoji: '📦' },
   { id: 'handyman', label: 'Handyman', emoji: '🔧' },
   { id: 'tech', label: 'Tech help', emoji: '💻' },
@@ -111,21 +118,27 @@ export const POINTS = {
   dailyCap: 60, // max points earned per rolling 24h
   pairLimit: 2, // max point-earning tasks between the same two people per 30 days
   minDonation: 10,
+  favorDone: 10, // doer completes a free favor
+  itemGiven: 5, // giving away or lending an item on the board
 };
+export const MIN_REVIEWS = 3; // show "New" until a user has this many reviews
+export const SOS_NUMBERS = [{ n: '991', label: 'Police' }, { n: '907', label: 'Ambulance' }, { n: '939', label: 'Fire' }];
+export const ITEM_KINDS = ['Clothes', 'Tools', 'Baby items', 'Books', 'Kitchen', 'Furniture', 'Other'];
 export const CANCEL_FEE = { pct: 0.1, minEtb: 50, maxEtb: 300, minPts: 5 };
 export const NO_SHOW_MINUTES = 30;
 export const CANCEL_RESPONSE_HOURS = 12; // doer has this long to waive the fee; then it applies
 export const SUSPENSION_DAYS = 7;
 export const DAY = 24 * HOUR;
 
-export const cancelFee = (budget: number, currency: 'ETB' | 'PTS' = 'ETB') => {
+export const cancelFee = (budget: number, currency: 'ETB' | 'PTS' | 'FREE' = 'ETB') => {
+  if (currency === 'FREE') return 0;
   if (currency === 'PTS') return Math.min(budget, Math.max(CANCEL_FEE.minPts, Math.round(budget * CANCEL_FEE.pct)));
   return Math.min(budget, Math.max(CANCEL_FEE.minEtb, Math.min(CANCEL_FEE.maxEtb, Math.round(budget * CANCEL_FEE.pct))));
 };
 
 /** Format an amount in the task's currency (ETB or Egeza points). */
-export const amt = (n: number, currency: 'ETB' | 'PTS' = 'ETB', t: TFn = id) =>
-  currency === 'PTS' ? t('{n} pts', { n: Math.round(n).toLocaleString('en-US') }) : money(n);
+export const amt = (n: number, currency: 'ETB' | 'PTS' | 'FREE' = 'ETB', t: TFn = id) =>
+  currency === 'FREE' ? t('Free favor') : currency === 'PTS' ? t('{n} pts', { n: Math.round(n).toLocaleString('en-US') }) : money(n);
 
 /** Prototype-only digest of a Fayda number so duplicates can be detected without storing it. */
 export function faydaHash(fan: string) {
@@ -139,3 +152,6 @@ export const REPORT_REASONS = ['Fraud or scam', 'Harassment or abuse', 'Unsafe b
 
 /** Only allow https links or in-app hash routes in ads (no javascript:, data:, etc.). */
 export const safeUrl = (u: string) => (/^https:\/\/[^\s"'<>]+$/i.test(u) || /^#\/[\w\-/]*$/.test(u) ? u : '');
+
+export const NOTIFY_KINDS = ['task', 'offer', 'escrow', 'message', 'dispute', 'review', 'safety', 'points', 'community'];
+export const CATEGORIES_IDS = CATEGORIES.map((c) => c.id);

@@ -1,10 +1,10 @@
 import { create } from 'zustand';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState as useStateUi, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Home, ClipboardList, Plus, MessageCircle, User as UserIcon, Star, MapPin, Clock, ShieldCheck, Wifi } from 'lucide-react';
 import type { Task, User } from '../types';
 import { useStore, ratingOf, useNow } from '../store';
-import { ago, cat, amt, dateLabel } from '../lib';
+import { ago, cat, amt, dateLabel, MIN_REVIEWS, SOS_NUMBERS } from '../lib';
 import { LANGS, useLang, useT } from '../i18n';
 import { LOGO_DOTS, LOGO_PATHS, LOGO_RATIO, LOGO_VIEWBOX } from '../logo';
 import { Globe } from 'lucide-react';
@@ -42,7 +42,7 @@ export function UserRating({ userId }: { userId: string }) {
   const reviews = useStore((s) => s.reviews);
   const r = ratingOf(reviews, userId);
   const t = useT();
-  if (!r.count) return <span className="small muted">{t('New on Egeza')}</span>;
+  if (r.count < MIN_REVIEWS) return <span className="badge b-open" style={{ alignSelf: 'flex-start' }}>✨ {t('New')}</span>;
   return (
     <span className="row small" style={{ gap: 4 }}>
       <Star size={14} fill="#FFC107" color="#FFC107" /> <b>{r.avg.toFixed(1)}</b> <span className="muted">({r.count})</span>
@@ -81,7 +81,10 @@ export function TaskCard({ task }: { task: Task }) {
             <span className="row" style={{ gap: 4 }}><Clock size={13} />{dateLabel(task.dueDate, t.lang)}</span>
           </div>
         </div>
-        <div className="price">{amt(task.budget, task.currency, t)}</div>
+        <div className="col" style={{ alignItems: 'flex-end', gap: 4 }}>
+          <div className="price">{task.currency === 'FREE' ? '💛' : amt(task.budget, task.currency, t)}</div>
+          <TypeBadge currency={task.currency} />
+        </div>
       </div>
       <div className="row between">
         <div className="row" style={{ gap: 8 }}>
@@ -93,7 +96,7 @@ export function TaskCard({ task }: { task: Task }) {
           <StatusBadge status={task.status} />
         </div>
       </div>
-      {task.escrow === 'held' && task.status === 'open' && (
+      {task.escrow === 'held' && task.status === 'open' && task.currency !== 'PTS' && (
         <div className="row tiny" style={{ gap: 5, color: 'var(--primary-dark)', fontWeight: 800 }}>
           <ShieldCheck size={14} /> {t('Payment secured in escrow')}
         </div>
@@ -263,10 +266,10 @@ export function DownloadApk({ compact = false, banner = false }: { compact?: boo
   const t = useT();
   if (isNativeApp()) return null;
   if (banner) return (
-    <a className="card row" href={APK_URL} download="Egeza.apk" rel="noopener" style={{ background: 'var(--accent)', border: 0, padding: 14, color: 'var(--ink)' }}>
-      <div className="cat-emoji" style={{ background: '#fff', color: 'var(--ink)' }}><Smartphone size={20} /></div>
-      <div className="grow col" style={{ gap: 2, minWidth: 0 }}><b>{t('Get the Egeza Android app')}</b><span className="tiny">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0.1', mb: 2.1 })}</span></div>
-      <span className="btn sm" style={{ background: '#fff', flexShrink: 0 }}><Download size={16} /> {t('Download')}</span>
+    <a className="apk-strip" href={APK_URL} download="Egeza.apk" rel="noopener">
+      <Smartphone size={18} />
+      <span className="grow"><b>{t('Get the Egeza Android app')}</b> <span className="tiny">· {t('about {mb} MB', { mb: 2.1 })}</span></span>
+      <span className="pill"><Download size={14} /> {t('Download')}</span>
     </a>
   );
   return (
@@ -274,7 +277,7 @@ export function DownloadApk({ compact = false, banner = false }: { compact?: boo
       <a className={`btn accent block ${compact ? 'sm' : ''}`} href={APK_URL} download="Egeza.apk" rel="noopener">
         <Download size={18} /> {t('Download the Android app (APK)')}
       </a>
-      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0.1', mb: 2.1 })}</span>
+      <span className="tiny muted center">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '3.0', mb: 2.1 })}</span>
       {isIOS() && <span className="tiny muted center"><Smartphone size={12} /> {t('On iPhone, use the web app: tap Share, then Add to Home Screen.')}</span>}
     </div>
   );
@@ -291,4 +294,57 @@ export function LangPicker() {
       </select>
     </label>
   );
+}
+
+/** Paid / Points / Free favor label shown on every task. */
+export function TypeBadge({ currency }: { currency?: 'ETB' | 'PTS' | 'FREE' }) {
+  const t = useT();
+  const c = currency ?? 'ETB';
+  const [label, cls] = c === 'FREE' ? ['Free favor', 'type-free'] : c === 'PTS' ? ['Points', 'type-pts'] : ['Paid', 'type-paid'];
+  return <span className={`type-badge ${cls}`}>{c === 'FREE' ? '💛' : c === 'PTS' ? '🎁' : '💵'} {t(label)}</span>;
+}
+
+/** Emergency sheet: call services, alert trusted contact, notify Egeza safety team. */
+export function SosButton({ taskId, block = false }: { taskId?: string; block?: boolean }) {
+  const t = useT();
+  const [open, setOpen] = useStateUi(false);
+  const me = useStore((s) => s.users.find((u) => u.id === s.meId));
+  const sos = useStore((s) => s.sos);
+  const contact = me?.trustedContact;
+  const msg = encodeURIComponent(t('SOS from {name} on Egeza. Please call me now.', { name: me?.name ?? '' }));
+  return (
+    <>
+      <button className={`btn sos ${block ? 'block' : ''}`} onClick={() => { setOpen(true); sos(taskId); }} aria-label="SOS">🆘 SOS</button>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <h2>🆘 {t('Emergency help')}</h2>
+        <p className="small muted">{t('The Egeza safety team has been alerted. Call emergency services if you are in danger.')}</p>
+        {SOS_NUMBERS.map((x) => <a key={x.n} className="btn danger block" href={`tel:${x.n}`}>📞 {t(x.label)} · {x.n}</a>)}
+        {contact && <a className="btn outline block" href={`sms:${contact.phone}?body=${msg}`}>💬 {t('Alert {name}', { name: contact.name })}</a>}
+        <button className="btn ghost block" onClick={() => setOpen(false)}>{t('Close')}</button>
+      </Sheet>
+    </>
+  );
+}
+
+/** Kindness badges earned from real activity. */
+export function kindnessBadges(s: { tasks: Task[]; reviews: { toId: string; fromId: string; taskId: string; stars: number; kind?: string }[]; pointsLog: { userId: string; label: string }[]; items: { userId: string; status: string; reservedFor?: string }[] }, u: User) {
+  const done = s.tasks.filter((x) => x.doerId === u.id && x.status === 'completed');
+  const rv0 = s.reviews.filter((x) => x.toId === u.id && x.kind !== 'penalty');
+  // Everyone who rated this person worked with them, plus people they did tasks for or gave items to.
+  const helped = new Set([...rv0.map((x) => x.fromId), ...done.map((x) => x.posterId), ...s.items.filter((x) => x.userId === u.id && x.status === 'done' && x.reservedFor).map((x) => x.reservedFor!)]).size;
+  const tasksDone = new Set([...done.map((x) => x.id), ...rv0.map((x) => x.taskId)]).size;
+  const favors = done.filter((x) => x.currency === 'FREE').length;
+  const given = s.items.filter((x) => x.userId === u.id && x.status === 'done').length;
+  const donated = s.pointsLog.some((x) => x.userId === u.id && x.label === 'Donated to {name}');
+  const rv = s.reviews.filter((x) => x.toId === u.id && x.kind !== 'penalty');
+  const avg = rv.length ? rv.reduce((a, x) => a + x.stars, 0) / rv.length : 0;
+  const badges: [string, string][] = [];
+  if (u.verified.id) badges.push(['🪪', 'Verified neighbor']);
+  if (favors >= 1) badges.push(['💛', 'Kind heart']);
+  if (helped >= 3) badges.push(['🤝', 'Good neighbor']);
+  if (helped >= 10) badges.push(['🦸', 'Super helper']);
+  if (given >= 1) badges.push(['🎁', 'Generous giver']);
+  if (donated) badges.push(['🌱', 'Charity champion']);
+  if (rv.length >= MIN_REVIEWS && avg >= 4.8) badges.push(['⭐', 'Five-star neighbor']);
+  return { helped, badges, tasksDone };
 }

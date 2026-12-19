@@ -5,6 +5,8 @@ import { Avatar, DownloadApk, LangSwitcher, Logo, Sheet, UserRating } from '../c
 import { useT } from '../i18n';
 import { CATEGORIES } from '../lib';
 
+const DEMO_IDS = ['u_luna', 'u_abel', 'u_hanna', 'u_yonas', 'u_support', 'u_admin'];
+
 export default function Welcome() {
   const users = useStore((s) => s.users);
   const login = useStore((s) => s.login);
@@ -30,19 +32,21 @@ export default function Welcome() {
       <LangSwitcher />
       <div className="hero col" style={{ gap: 14 }}>
         <Logo size={46} />
-        <h1 style={{ fontSize: 30, lineHeight: 1.1, position: 'relative', zIndex: 1 }}>{t('Get help.')}<br />{t('Give help.')}<br /><span style={{ color: 'var(--primary-dark)' }}>{t('Get paid safely.')}</span></h1>
-        <p className="muted" style={{ position: 'relative', zIndex: 1 }}>{t('Egeza connects people who need tasks done with trusted neighbours who can do them. Every payment is held in escrow until the job is done.')}</p>
+        <h1 style={{ fontSize: 30, lineHeight: 1.1, position: 'relative', zIndex: 1 }}>{t('Get help.')}<br />{t('Give help.')}<br /><span style={{ color: 'var(--primary-dark)' }}>{t('Build your neighborhood.')}</span></h1>
+        <p className="muted" style={{ position: 'relative', zIndex: 1 }}>{t('Favors, errands, rides and paid tasks with verified neighbours.')}</p>
+        <p className="tiny muted row" style={{ position: 'relative', zIndex: 1, gap: 6 }}><ShieldCheck size={14} /> {t('Payments are held safely in escrow until the job is done.')}</p>
       </div>
 
+      <button className="btn primary block" onClick={() => setOpen(true)}>{t('Create my account')}</button>
       <DownloadApk />
 
       <div className="col" style={{ gap: 10 }}>
         {[
-          { i: <Sparkles size={20} />, t: 'Post any task in 60 seconds', d: 'Cleaning, errands, repairs, tutoring and more.' },
-          { i: <ShieldCheck size={20} />, t: 'Escrow-protected payments', d: 'Money is held safely and released only when you approve.' },
-          { i: <Wallet size={20} />, t: 'Pay with Chapa, CBE Birr or telebirr', d: 'Doers withdraw earnings straight to mobile money.' },
-          { i: <BadgeCheck size={20} />, t: 'Everyone is Fayda-verified', d: 'Ratings after every task, report and block, and a live link for someone you trust.' },
+          { i: <Sparkles size={20} />, t: 'Ask or offer in 60 seconds', d: 'Paid tasks, points tasks or free favors between neighbours.' },
+          { i: <BadgeCheck size={20} />, t: 'Verified neighbors', d: 'Everyone verifies with their Fayda ID. One person, one account.' },
+          { i: <ShieldCheck size={20} />, t: 'Safety tools', d: 'Ratings after every task, report and block, live task sharing and an SOS button.' },
           { i: <Gift size={20} />, t: 'Earn points, redeem rewards', d: 'Swap points for partner coupons or donate them to registered charities.' },
+          { i: <Wallet size={20} />, t: 'Pay with Chapa, CBE Birr or telebirr', d: 'Money is held in escrow and released only when you approve.' },
         ].map((x) => (
           <div key={x.t} className="row card flat" style={{ padding: 14 }}>
             <div className="cat-emoji" style={{ color: 'var(--primary-dark)' }}>{x.i}</div>
@@ -51,12 +55,10 @@ export default function Welcome() {
         ))}
       </div>
 
-      <button className="btn primary block" onClick={() => setOpen(true)}>{t('Create my account')}</button>
-
       </div>
       <div className="welcome-right col" style={{ gap: 10 }}>
         <div className="section-title">{t('Or try a demo account')}</div>
-        {users.map((u) => (
+        {users.filter((u) => DEMO_IDS.includes(u.id)).map((u) => (
           <button key={u.id} className="option" onClick={() => login(u.id)}>
             <Avatar user={u} size={42} />
             <div className="grow col" style={{ gap: 2 }}>

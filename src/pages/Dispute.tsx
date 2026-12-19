@@ -24,13 +24,13 @@ export default function DisputePage() {
   const [supportPct, setSupportPct] = useState(50);
   const [note, setNote] = useState('');
   const task = d ? s.tasks.find((x) => x.id === d.taskId) : undefined;
-  const canView = !!task && (me.id === task.posterId || me.id === task.doerId || me.role === 'support');
+  const canView = !!task && (me.id === task.posterId || me.id === task.doerId || me.role === 'support' || me.role === 'admin');
   if (!d || !task || !canView) return <div className="page no-tabs"><BackBar /><Empty emoji="⚖️" title={t('Dispute not found')} /></div>;
   const poster = s.users.find((u) => u.id === task.posterId)!;
   const doer = s.users.find((u) => u.id === task.doerId)!;
   const opener = s.users.find((u) => u.id === d.openedBy)!;
   const isParty = me.id === task.posterId || me.id === task.doerId;
-  const isSupport = me.role === 'support';
+  const isSupport = me.role === 'support' || me.role === 'admin';
   const deadline = d.tier === 1 ? d.tierStartedAt + TIER1_HOURS * HOUR : d.tier === 2 ? d.tierStartedAt + TIER2_HOURS * HOUR : null;
   const offer = d.settlementOffer;
   const offerFromOther = offer && offer.by !== me.id;

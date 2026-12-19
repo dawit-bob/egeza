@@ -35,6 +35,8 @@ export default function Rewards() {
           <li>{t('Complete a paid task: +{n}', { n: POINTS.doerComplete })}</li>
           <li>{t('Your posted task is completed: +{n}', { n: POINTS.posterComplete })}</li>
           <li>{t('Get a 5★ rating: +{a} · 4★: +{b}', { a: POINTS.review5, b: POINTS.review4 })}</li>
+          <li>{t('Do a free favor for a neighbour: +{n}', { n: POINTS.favorDone })}</li>
+          <li>{t('Give away or lend an item: +{n}', { n: POINTS.itemGiven })}</li>
         </ul>
         <div className="tiny muted" style={{ lineHeight: 1.5 }}>
           {t('Fair-play limits: tasks under {min} earn nothing; at most {cap} points a day; at most {pair} rewarded tasks with the same person every 30 days; both people must be Fayda-verified; disputed or cancelled tasks earn nothing.', { min: money(POINTS.minTaskEtb), cap: POINTS.dailyCap, pair: POINTS.pairLimit })}

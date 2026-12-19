@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 import { ago, money } from '../lib';
 import type { Ad, Charity, Coupon, Partner } from '../types';
 
-type Tab = 'overview' | 'reports' | 'appeals' | 'members' | 'partners' | 'coupons' | 'charities' | 'ads';
+type Tab = 'overview' | 'reports' | 'appeals' | 'disputes' | 'groups' | 'members' | 'points' | 'board' | 'partners' | 'coupons' | 'charities' | 'ads';
 
 export default function Admin() {
   const me = useMe()!;
@@ -16,7 +16,9 @@ export default function Admin() {
   if (me.role !== 'admin') return <div className="page no-tabs"><BackBar /><Empty emoji="🔒" title={t('Admins only')} /></div>;
   const openReports = s.reports.filter((r) => r.status === 'open').length;
   const pendingAppeals = s.sanctions.filter((x) => x.appeal?.status === 'pending').length;
-  const tabs: [Tab, string, number?][] = [['overview', 'Overview'], ['reports', 'Reports', openReports], ['appeals', 'Appeals', pendingAppeals], ['members', 'Members'], ['partners', 'Partners'], ['coupons', 'Coupons'], ['charities', 'Charities'], ['ads', 'Ads & banners']];
+  const openDisputes = s.disputes.filter((d) => !d.resolved).length;
+  const pendingMembers = s.groups.reduce((a, g) => a + g.members.filter((m) => m.status === 'pending').length, 0);
+  const tabs: [Tab, string, number?][] = [['overview', 'Overview'], ['reports', 'Reports', openReports], ['appeals', 'Appeals', pendingAppeals], ['disputes', 'Disputes', openDisputes], ['groups', 'Groups', pendingMembers], ['members', 'Members'], ['points', 'Points'], ['board', 'Give and borrow'], ['partners', 'Partners'], ['coupons', 'Coupons'], ['charities', 'Charities'], ['ads', 'Ads & banners']];
   return (
     <div className="page no-tabs wide">
       <BackBar title={t('Admin panel')} />
@@ -25,6 +27,10 @@ export default function Admin() {
       {tab === 'reports' && <Reports />}
       {tab === 'appeals' && <Appeals />}
       {tab === 'members' && <Members />}
+      {tab === 'disputes' && <Disputes />}
+      {tab === 'groups' && <Groups />}
+      {tab === 'points' && <Points />}
+      {tab === 'board' && <BoardAdmin />}
       {tab === 'partners' && <Partners />}
       {tab === 'coupons' && <Coupons />}
       {tab === 'charities' && <Charities />}
@@ -142,6 +148,112 @@ function Members() {
         <input className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Reason')} />
         <button className="btn danger block" disabled={reason.trim().length < 4} onClick={() => { s.sanctionUser(target!, reason); setTarget(null); toast(t('Action taken')); }}>{t('Apply')}</button>
       </Sheet>
+    </>
+  );
+}
+
+function Disputes() {
+  const s = useStore();
+  const t = useT();
+  const list = [...s.disputes].sort((a, b) => Number(!!a.resolved) - Number(!!b.resolved) || b.tier - a.tier);
+  return (
+    <>
+      <p className="small muted">{t('Tier 3 disputes need a final binding decision. Open one to decide and settle escrow.')}</p>
+      {list.map((d) => { const task = s.tasks.find((x) => x.id === d.taskId); return (
+        <Link key={d.id} to={`/dispute/${d.id}`} className="card row">
+          <div className="grow col" style={{ gap: 2, minWidth: 0 }}><b className="small ellipsis">{task?.title}</b><span className="tiny muted">{task ? money(task.budget) : ''} · {t('Tier {n}', { n: d.tier })}</span></div>
+          <span className={`badge ${d.resolved ? 'b-done' : d.tier === 3 ? 'b-dispute' : 'b-review'}`}>{d.resolved ? t('Resolved') : t('Tier {n}', { n: d.tier })}</span>
+        </Link>
+      ); })}
+      {!list.length && <Empty emoji="⚖️" title={t('No disputes')} />}
+    </>
+  );
+}
+
+function Groups() {
+  const s = useStore();
+  const t = useT();
+  const [edit, setEdit] = useState<{ id?: string; name: string; kind: 'building' | 'neighborhood'; area: string; about: string } | null>(null);
+  const pending = s.groups.flatMap((g) => g.members.filter((m) => m.status === 'pending').map((m) => ({ g, m })));
+  return (
+    <>
+      <div className="section-title">{t('Address checks')}</div>
+      {pending.map(({ g, m }) => { const u = s.users.find((x) => x.id === m.userId); return (
+        <div key={g.id + m.userId} className="card col" style={{ gap: 8 }}>
+          <div className="row"><Avatar user={u} size={34} /><div className="grow col" style={{ gap: 1, minWidth: 0 }}><b className="small">{u?.name}</b><span className="tiny muted">{g.name} · {t('Unit {unit}', { unit: m.unit })} · {u?.verified.id ? t('Fayda verified') : t('ID not verified')}</span></div></div>
+          <span className="tiny muted">{t('Compare the unit with the address on their Fayda record before approving.')}</span>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn outline sm grow" onClick={() => { s.decideMember(g.id, m.userId, false); toast(t('Rejected')); }}>{t('Reject')}</button>
+            <button className="btn primary sm grow" onClick={() => { s.decideMember(g.id, m.userId, true); toast(t('Address verified')); }}>{t('Verify address')}</button>
+          </div>
+        </div>
+      ); })}
+      {!pending.length && <div className="card flat center small muted">{t('No addresses waiting for a check.')}</div>}
+      <div className="row between" style={{ marginTop: 8 }}><div className="section-title">{t('Groups')}</div><button className="btn primary sm" onClick={() => setEdit({ name: '', kind: 'building', area: '', about: '' })}>+ {t('New group')}</button></div>
+      {s.groups.map((g) => (
+        <div key={g.id} className="card row">
+          <div className="grow col" style={{ gap: 1, minWidth: 0 }}><b className="small ellipsis">{g.name}</b><span className="tiny muted">{g.kind === 'building' ? t('Building') : t('Neighborhood')} · {g.area} · {((n) => (n === 1 ? t('1 neighbour') : t('{n} neighbours', { n })))(g.members.filter((m) => m.status === 'verified').length)}</span></div>
+          <button className="btn outline sm" onClick={() => setEdit({ id: g.id, name: g.name, kind: g.kind, area: g.area, about: g.about })}>{t('Edit')}</button>
+        </div>
+      ))}
+      <Sheet open={!!edit} onClose={() => setEdit(null)}>
+        {edit && <>
+          <h2>{edit.id ? t('Edit group') : t('New group')}</h2>
+          <div className="seg"><button className={edit.kind === 'building' ? 'on' : ''} onClick={() => setEdit({ ...edit, kind: 'building' })}>{t('Building')}</button><button className={edit.kind === 'neighborhood' ? 'on' : ''} onClick={() => setEdit({ ...edit, kind: 'neighborhood' })}>{t('Neighborhood')}</button></div>
+          <Field label={t('Name')}><input className="input" maxLength={80} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+          <Field label={t('Area')}><input className="input" maxLength={60} value={edit.area} onChange={(e) => setEdit({ ...edit, area: e.target.value })} /></Field>
+          <Field label={t('About')}><textarea className="input" maxLength={300} value={edit.about} onChange={(e) => setEdit({ ...edit, about: e.target.value })} /></Field>
+          <button className="btn primary block" onClick={() => { const r = s.saveGroup(edit); if (r.error) return toast(t(r.error)); setEdit(null); toast(t('Saved')); }}>{t('Save')}</button>
+        </>}
+      </Sheet>
+    </>
+  );
+}
+
+function Points() {
+  const s = useStore();
+  const t = useT();
+  const now = useNow();
+  const [who, setWho] = useState('');
+  const [n, setN] = useState('');
+  const [reason, setReason] = useState('');
+  const members = s.users.filter((u) => u.role === 'member');
+  const log = s.pointsLog.slice(0, 40);
+  return (
+    <>
+      <div className="card col" style={{ gap: 8 }}>
+        <b>{t('Adjust points')}</b>
+        <span className="tiny muted">{t('Use this to correct mistakes or reverse points earned by cheating. Every change is logged and the member is told.')}</span>
+        <select className="input" value={who} onChange={(e) => setWho(e.target.value)}><option value="">{t('Choose a member')}</option>{members.map((u) => <option key={u.id} value={u.id}>{u.name} · {t('{n} pts', { n: u.points })}</option>)}</select>
+        <input className="input" inputMode="numeric" maxLength={6} value={n} onChange={(e) => setN(e.target.value.replace(/[^\d-]/g, ''))} placeholder={t('Amount, e.g. 50 or -50')} />
+        <input className="input" maxLength={120} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Reason')} />
+        <button className="btn primary" disabled={!who || !Number(n) || reason.trim().length < 3} onClick={() => { const r = s.adjustPoints(who, Number(n), reason); if (r.error) return toast(t(r.error)); setN(''); setReason(''); toast(t('Points updated')); }}>{t('Apply')}</button>
+      </div>
+      <div className="section-title">{t('Points ledger')}</div>
+      {log.map((e) => { const u = s.users.find((x) => x.id === e.userId); return (
+        <div key={e.id} className="card row" style={{ padding: 12 }}>
+          <div className="grow col" style={{ gap: 1, minWidth: 0 }}><span className="small">{t(e.label, e.params)}</span><span className="tiny muted">{u?.name} · {ago(e.createdAt, now, t)}</span></div>
+          <b style={{ color: e.amount > 0 ? 'var(--primary-dark)' : e.amount < 0 ? 'var(--danger)' : 'var(--muted)' }}>{e.amount > 0 ? '+' : ''}{e.amount}</b>
+        </div>
+      ); })}
+    </>
+  );
+}
+
+function BoardAdmin() {
+  const s = useStore();
+  const t = useT();
+  const now = useNow();
+  return (
+    <>
+      <p className="small muted">{t('Remove items that break the rules, such as anything for sale, weapons, medicine or unsafe products.')}</p>
+      {s.items.map((it) => { const u = s.users.find((x) => x.id === it.userId); return (
+        <div key={it.id} className="card row">
+          <Link to={`/board/${it.id}`} className="grow col" style={{ gap: 1, minWidth: 0 }}><b className="small ellipsis">{it.title}</b><span className="tiny muted">{u?.name} · {it.kind === 'give' ? t('Free to keep') : t('To borrow')} · {ago(it.createdAt, now, t)}</span></Link>
+          <button className="btn danger sm" onClick={() => { s.removeItem(it.id); toast(t('Removed')); }}>{t('Remove')}</button>
+        </div>
+      ); })}
+      {!s.items.length && <Empty emoji="🤲" title={t('Nothing here yet')} />}
     </>
   );
 }

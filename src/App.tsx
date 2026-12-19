@@ -15,6 +15,8 @@ import { LiveView, SafetyCenter, VerifyFayda } from './pages/Safety';
 import Rewards from './pages/Rewards';
 import { TripDetail, Trips } from './pages/Trips';
 import Admin from './pages/Admin';
+import { GroupDetail, Groups } from './pages/Groups';
+import { Board, ItemDetail } from './pages/Board';
 import { isIOS, isNativeApp, isStandalone } from './pwa';
 import { useLang, useT } from './i18n';
 
@@ -29,6 +31,22 @@ function IOSInstallHint() {
       <button onClick={() => { localStorage.setItem('egeza-ios-hint', '1'); setShow(false); }} aria-label={t('Dismiss')}><X size={18} /></button>
     </div>
   );
+}
+
+/** Shows a system notification for new in-app alerts when the user turned push on. */
+function PushBridge() {
+  const t = useT();
+  useEffect(() => useStore.subscribe((st, prev) => {
+    if (st.notifications === prev.notifications || !('Notification' in window) || window.Notification.permission !== 'granted') return;
+    const me = st.users.find((u) => u.id === st.meId);
+    if (!me?.notify?.push) return;
+    const seen = new Set(prev.notifications.map((n) => n.id));
+    for (const n of st.notifications) {
+      if (seen.has(n.id) || n.userId !== me.id || !(n.kind === 'safety' || me.notify.kinds.includes(n.kind))) continue;
+      try { new window.Notification('Egeza', { body: t(n.text, n.params), icon: 'icons/icon-192.png', tag: n.id }); } catch { /* some browsers only allow it from a service worker */ }
+    }
+  }), [t]);
+  return null;
 }
 
 function Shell() {
@@ -65,8 +83,13 @@ function Shell() {
         <Route path="/trips" element={<Trips />} />
         <Route path="/trips/:id" element={<TripDetail />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/groups" element={<Groups />} />
+        <Route path="/groups/:id" element={<GroupDetail />} />
+        <Route path="/board" element={<Board />} />
+        <Route path="/board/:id" element={<ItemDetail />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <PushBridge />
       <TabBar hideOnMobile={!showTabs} />
       {showTabs && <IOSInstallHint />}
       <Toaster />

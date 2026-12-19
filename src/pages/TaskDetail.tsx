@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MapPin, Clock, Camera, ShieldCheck, Lock, CheckCircle2, MessageCircle, AlertTriangle, Navigation, Wifi, X, Share2, PlayCircle, XCircle } from 'lucide-react';
 import { ShareSheet, SafetyActions } from './Safety';
 import { useMe, useNow, useStore } from '../store';
-import { AdBanner, Avatar, BackBar, Empty, Sheet, Stars, StatusBadge, UserRating, toast } from '../components/ui';
+import { AdBanner, Avatar, BackBar, Empty, Sheet, SosButton, Stars, StatusBadge, TypeBadge, UserRating, toast } from '../components/ui';
 import { AUTO_APPROVE_HOURS, CANCEL_RESPONSE_HOURS, HOUR, NO_SHOW_MINUTES, SERVICE_FEE, ago, amt, cancelFee, cat, compressImage, countdown, dateLabel, getGeo } from '../lib';
 import { useT } from '../i18n';
 import type { Task } from '../types';
@@ -19,6 +19,7 @@ function EscrowBanner({ task }: { task: Task }) {
     released: ['done', t('Payment released'), t('The doer has been paid from escrow.')],
     refunded: ['done', t('Escrow refunded'), t('The full amount went back to the poster.')],
     split: ['done', t('Escrow settled'), t('Funds were split according to the dispute outcome.')],
+    none: ['', t('Free favor'), t('No money changes hands. Helpers earn Egeza points and thanks.')],
   };
   const [cls, title, d] = map[task.escrow];
   return (
@@ -67,6 +68,10 @@ export default function TaskDetail() {
   if (!task) return <div className="page no-tabs"><BackBar /><Empty emoji="🤷" title={t('Task not found')} /></div>;
 
   const poster = s.users.find((u) => u.id === task.posterId)!;
+  const free = task.currency === 'FREE';
+  const groupOk = !task.groupId || task.posterId === me.id || task.doerId === me.id || me.role !== 'member' || s.groups.some((g) => g.id === task.groupId && g.members.some((m) => m.userId === me.id && m.status === 'verified'));
+  if (!groupOk) return <div className="page no-tabs"><BackBar /><Empty emoji="🏘️" title={t('Only group members can see this task')} text={t('Join the group from My neighborhood.')} /></div>;
+  const group = task.groupId ? s.groups.find((g) => g.id === task.groupId) : undefined;
   const doer = s.users.find((u) => u.id === task.doerId);
   const offers = s.offers.filter((o) => o.taskId === task.id && o.status !== 'withdrawn');
   const myOffer = offers.find((o) => o.doerId === me.id && o.status === 'pending');
@@ -97,11 +102,11 @@ export default function TaskDetail() {
       <BackBar title="" right={<StatusBadge status={task.status} />} />
 
       <div className="col" style={{ gap: 10 }}>
-        <span className="badge b-muted" style={{ alignSelf: 'flex-start' }}>{c.emoji} {t(c.label)}</span>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><span className="badge b-muted">{c.emoji} {t(c.label)}</span><TypeBadge currency={task.currency} />{group && <span className="badge b-progress">🏘️ {group.name}</span>}</div>
         <h1 style={{ fontSize: 24, lineHeight: 1.2 }}>{task.title}</h1>
         <div className="row" style={{ gap: 6, alignItems: 'baseline' }}>
-          <span style={{ fontSize: 30, fontWeight: 900 }}>{A(task.budget)}</span>
-          <span className="small muted">{t('task budget')}</span>
+          <span style={{ fontSize: 30, fontWeight: 900 }}>{free ? '💛 ' + t('Free favor') : A(task.budget)}</span>
+          {!free && <span className="small muted">{t('task budget')}</span>}
         </div>
       </div>
 
@@ -184,13 +189,13 @@ export default function TaskDetail() {
                 <div className="row">
                   <Link to={`/user/${d.id}`}><Avatar user={d} size={40} /></Link>
                   <div className="grow col" style={{ gap: 2 }}><b>{d.name}</b><UserRating userId={d.id} /></div>
-                  <div className="col" style={{ alignItems: 'flex-end', gap: 0 }}><b style={{ fontSize: 18 }}>{A(o.amount)}</b><span className="tiny muted">{ago(o.createdAt, now, t)}</span></div>
+                  <div className="col" style={{ alignItems: 'flex-end', gap: 0 }}><b style={{ fontSize: free ? 14 : 18 }}>{free ? t('Offered to help') : A(o.amount)}</b><span className="tiny muted">{ago(o.createdAt, now, t)}</span></div>
                 </div>
                 <p className="small" style={{ lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{o.message}</p>
                 {isPoster && (
                   <>
                     {diff !== 0 && <span className="tiny muted">{diff > 0 ? t('Accepting tops up escrow by {amount}.', { amount: A(diff) }) : t('Accepting refunds {amount} to your wallet.', { amount: A(-diff) })}</span>}
-                    <span className="tiny muted">{cur === 'ETB' ? t('Egeza’s {pct}% commission comes out of the doer’s payout, only when the task is completed. If you cancel after accepting, before work starts, the doer may keep a {fee} fee.', { pct: SERVICE_FEE * 100, fee: A(cancelFee(o.amount, cur)) }) : t('Points tasks have no commission. If you cancel after accepting, before work starts, the doer may keep {fee}.', { fee: A(cancelFee(o.amount, cur)) })}</span>
+                    {!free && <span className="tiny muted">{cur === 'ETB' ? t('Egeza’s {pct}% commission comes out of the doer’s payout, only when the task is completed. If you cancel after accepting, before work starts, the doer may keep a {fee} fee.', { pct: SERVICE_FEE * 100, fee: A(cancelFee(o.amount, cur)) }) : t('Points tasks have no commission. If you cancel after accepting, before work starts, the doer may keep {fee}.', { fee: A(cancelFee(o.amount, cur)) })}</span>}
                     <button className="btn primary sm" onClick={() => { const r = s.acceptOffer(o.id); if (r.error) toast(t(r.error, r.params)); else toast(t('{name} is on it! 🎉', { name: d.name.split(' ')[0] })); }}>{t('Accept offer')}</button>
                   </>
                 )}
@@ -218,10 +223,13 @@ export default function TaskDetail() {
         </div>
       )}
       {(isPoster || isDoer) && task.doerId && ['in_progress', 'pending_review'].includes(task.status) && (
-        <button className="card row" style={{ textAlign: 'left' }} onClick={() => setShareOpen(true)}>
-          <Share2 size={20} color="var(--primary-dark)" />
-          <div className="grow col" style={{ gap: 2 }}><b className="small">{t('Share live task')}</b><span className="tiny muted">{t('Let a trusted contact follow this task')}</span></div>
-        </button>
+        <div className="row" style={{ gap: 10, alignItems: 'stretch' }}>
+          <button className="card row grow" style={{ textAlign: 'left' }} onClick={() => setShareOpen(true)}>
+            <Share2 size={20} color="var(--primary-dark)" />
+            <div className="grow col" style={{ gap: 2 }}><b className="small">{t('Share live task')}</b><span className="tiny muted">{t('Let a trusted contact follow this task')}</span></div>
+          </button>
+          <SosButton taskId={task.id} />
+        </div>
       )}
       <AdBanner placement="task" />
 
@@ -235,10 +243,10 @@ export default function TaskDetail() {
       <div className="sticky-actions">
         {canChat && <Link to={`/chat/${task.id}`} className="btn ghost" aria-label={t('Chat')}><MessageCircle size={20} /></Link>}
         {task.status === 'open' && !isPoster && me.role === 'member' && !task.tripId && !blocked && (
-          <button className="btn primary grow" onClick={() => setOfferOpen(true)}>{myOffer ? t('Update offer ({amount})', { amount: A(myOffer.amount) }) : t('Make an offer')}</button>
+          <button className="btn primary grow" onClick={() => setOfferOpen(true)}>{free ? (myOffer ? t('Update my message') : t('Offer to help')) : myOffer ? t('Update offer ({amount})', { amount: A(myOffer.amount) }) : t('Make an offer')}</button>
         )}
         {task.status === 'open' && isPoster && (
-          <button className="btn danger grow" onClick={() => setCancelOpen(true)}>{t('Cancel & refund')}</button>
+          <button className="btn danger grow" onClick={() => setCancelOpen(true)}>{free ? t('Cancel') : t('Cancel & refund')}</button>
         )}
         {notStarted && isDoer && !task.cancelRequest && <button className="btn danger" onClick={() => setDoerCancelOpen(true)} aria-label={t('Cancel')}><XCircle size={19} /></button>}
         {notStarted && isDoer && !task.cancelRequest && <button className="btn primary grow" disabled={starting} onClick={start}><PlayCircle size={19} /> {starting ? t('Getting location…') : t('I’ve arrived · start work')}</button>}
@@ -247,17 +255,17 @@ export default function TaskDetail() {
         {task.status === 'in_progress' && isPoster && <div className="btn outline grow" style={{ pointerEvents: 'none' }}>{task.startedAt ? t('Waiting for {name} to finish', { name: doer?.name.split(' ')[0] ?? '' }) : t('Waiting for {name} to arrive', { name: doer?.name.split(' ')[0] ?? '' })}</div>}
         {task.status === 'pending_review' && isPoster && (
           <>
-            <button className="btn danger" onClick={() => setDisputeOpen(true)}>{t('Report issue')}</button>
-            <button className="btn primary grow" onClick={() => { s.approveCompletion(task.id); toast(t('Payment released! 🎉')); setReviewOpen(true); }}>{t('Approve & release')}</button>
+            {!free && <button className="btn danger" onClick={() => setDisputeOpen(true)}>{t('Report issue')}</button>}
+            <button className="btn primary grow" onClick={() => { s.approveCompletion(task.id); toast(t('Payment released! 🎉')); setReviewOpen(true); }}>{free ? t('Confirm it’s done') : t('Approve & release')}</button>
           </>
         )}
         {task.status === 'pending_review' && isDoer && (
           <>
-            <button className="btn danger" onClick={() => setDisputeOpen(true)}>{t('Dispute')}</button>
+            {!free && <button className="btn danger" onClick={() => setDisputeOpen(true)}>{t('Dispute')}</button>}
             <div className="btn outline grow" style={{ pointerEvents: 'none', fontSize: 14 }}>{t('Auto-release in {time}', { time: task.autoApproveAt ? countdown(task.autoApproveAt, now, t) : '' })}</div>
           </>
         )}
-        {task.status === 'in_progress' && task.startedAt && (isPoster || isDoer) && (
+        {task.status === 'in_progress' && task.startedAt && (isPoster || isDoer) && !free && (
           <button className="btn danger" onClick={() => setDisputeOpen(true)} aria-label={t('Report a problem')}><AlertTriangle size={19} /></button>
         )}
         {task.status === 'disputed' && <Link to={`/dispute/${task.disputeId}`} className="btn primary grow">{t('Open dispute center')}</Link>}
@@ -269,7 +277,9 @@ export default function TaskDetail() {
       <DisputeSheet open={disputeOpen} onClose={() => setDisputeOpen(false)} task={task} onOpened={(d) => nav(`/dispute/${d}`)} />
       <Sheet open={cancelOpen} onClose={() => setCancelOpen(false)}>
         <h2>{t('Cancel this task?')}</h2>
-        {task.status === 'open' ? (
+        {free ? (
+          <p className="muted">{t('This favor will be cancelled and anyone who offered to help will be told.')}</p>
+        ) : task.status === 'open' ? (
           <p className="muted">{t('No doer has been accepted yet, so you get a full refund of {amount}. Pending offers will be declined.', { amount: A(task.budget) })}</p>
         ) : (
           <>
@@ -284,8 +294,8 @@ export default function TaskDetail() {
         <button className="btn danger block" onClick={() => {
           const r = s.posterCancel(task.id); setCancelOpen(false);
           if (r.error) return toast(t(r.error));
-          toast(task.status === 'open' ? t('Task cancelled. Escrow refunded.') : t('Cancellation sent to the doer.'));
-        }}>{task.status === 'open' ? t('Yes, cancel & refund') : t('Ask to cancel')}</button>
+          toast(free ? t('Favor cancelled.') : task.status === 'open' ? t('Task cancelled. Escrow refunded.') : t('Cancellation sent to the doer.'));
+        }}>{free ? t('Yes, cancel') : task.status === 'open' ? t('Yes, cancel & refund') : t('Ask to cancel')}</button>
         <button className="btn outline block" onClick={() => setCancelOpen(false)}>{t('Keep task')}</button>
       </Sheet>
       <Sheet open={doerCancelOpen} onClose={() => setDoerCancelOpen(false)}>
@@ -307,19 +317,20 @@ function OfferSheet({ open, onClose, task, initial }: { open: boolean; onClose: 
   const [amount, setAmount] = useState(String(initial ?? task.budget));
   const [msg, setMsg] = useState('');
   const pts = task.currency === 'PTS';
-  const n = pts ? Math.round(Number(amount) || 0) : Number(amount) || 0;
+  const freeT = task.currency === 'FREE';
+  const n = freeT ? 0 : pts ? Math.round(Number(amount) || 0) : Number(amount) || 0;
   const fee = pts ? 0 : n * SERVICE_FEE;
   const A = (x: number) => amt(x, task.currency, t);
-  const ok = n > 0 && n <= MAX_PRICE && msg.trim().length >= 5;
+  const ok = (freeT || (n > 0 && n <= MAX_PRICE)) && msg.trim().length >= 5;
   return (
     <Sheet open={open} onClose={onClose}>
-      <h2>{t('Make an offer')}</h2>
-      <div className="field">
+      <h2>{freeT ? t('Offer to help') : t('Make an offer')}</h2>
+      {freeT ? <div className="card flat small" style={{ background: '#FDE8EF', border: 0 }}>💛 {t('This is a free favor. You earn Egeza points when it’s done.')}</div> : <div className="field">
         <label>{pts ? t('Your price (points)') : t('Your price (ETB)')}</label>
         <input className="input" inputMode="decimal" value={amount} maxLength={9} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} style={{ fontSize: 24, fontWeight: 900 }} />
         {!pts && <div className="row between small muted"><span>{t('Egeza fee ({pct}%)', { pct: SERVICE_FEE * 100 })}</span><span>−{A(fee)}</span></div>}
         <div className="row between small"><b>{t("You'll receive")}</b><b>{A(n - fee)}</b></div>
-      </div>
+      </div>}
       <div className="field">
         <label>{t("Why you're a great fit")}</label>
         <textarea className="input" value={msg} maxLength={600} onChange={(e) => setMsg(e.target.value)} placeholder={t('Experience, tools you’ll bring, when you can start…')} />

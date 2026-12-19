@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ShieldCheck, Flag, Ban, MapPin, Phone, Share2, Navigation, Trash2, LogOut, Copy, MessageSquare, Lock } from 'lucide-react';
 import { standing, useMe, useNow, useStore } from '../store';
-import { Avatar, BackBar, Empty, LangSwitcher, Logo, Sheet, StatusBadge, Switch, toast } from '../components/ui';
+import { Avatar, BackBar, Empty, LangSwitcher, Logo, Sheet, SosButton, StatusBadge, Switch, toast } from '../components/ui';
 import { useT } from '../i18n';
-import { PLACE_EMOJI, REPORT_REASONS, ago, dateLabel } from '../lib';
+import { PLACE_EMOJI, REPORT_REASONS, SOS_NUMBERS, ago, dateLabel } from '../lib';
 import type { Task } from '../types';
 
 /** Simulated Fayda (Ethiopian national digital ID) check: FAN + one-time code. Required before using Egeza. */
@@ -179,7 +179,7 @@ export function LiveView() {
         {task.startedAt ? <span className="small">{t('Started work {ago}', { ago: ago(task.startedAt, now, t) })}</span> : <span className="small muted">{t('Not started yet')}</span>}
         {geo && <a className="small bold" style={{ color: 'var(--primary-dark)' }} href={`https://maps.google.com/?q=${geo.lat},${geo.lng}`} target="_blank" rel="noopener noreferrer"><Navigation size={13} /> {t('Check-in location (±{m} m)', { m: Math.round(geo.accuracy) })}</a>}
       </div>
-      <a className="btn danger block" href="tel:991"><Phone size={17} /> {t('Emergency: call 991 (Police)')}</a>
+      <div className="row" style={{ gap: 8 }}>{SOS_NUMBERS.map((x) => <a key={x.n} className="btn danger grow" href={`tel:${x.n}`}><Phone size={16} /> {t(x.label)} {x.n}</a>)}</div>
       <p className="tiny muted center">{t('Link expires {date}', { date: dateLabel(sh.expiresAt, t.lang) })}</p>
     </div>
   );
@@ -203,6 +203,11 @@ export function SafetyCenter() {
   return (
     <div className="page no-tabs">
       <BackBar title={t('Safety & privacy')} />
+      <div className="card col" style={{ gap: 8, background: 'var(--danger-soft)' }}>
+        <b>{t('In danger right now?')}</b>
+        <span className="small">{t('Press SOS to alert the Egeza safety team and your trusted contact, and call emergency services.')}</span>
+        <SosButton block />
+      </div>
 
       <div className="card col" style={{ gap: 8 }}>
         <div className="row between"><b>{t('Account standing')}</b><span className={`badge ${st.level === 'ok' ? 'b-done' : st.level === 'warning' ? 'b-review' : 'b-dispute'}`}>{t(levelLabel)}</span></div>

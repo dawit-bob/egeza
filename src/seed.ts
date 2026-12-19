@@ -1,5 +1,5 @@
-import type { Message, Notification, Offer, Review, Task, Transaction, User, Dispute, Report, Sanction, PointsEntry, Partner, Coupon, Redemption, Charity, Ad, Trip, LiveShare } from './types';
-import { HOUR, faydaHash } from './lib';
+import type { Message, Notification, Offer, Review, Task, Transaction, User, Dispute, Report, Sanction, PointsEntry, Partner, Coupon, Redemption, Charity, Ad, Trip, LiveShare, Group, BoardItem } from './types';
+import { HOUR, faydaHash, NOTIFY_KINDS } from './lib';
 
 const D = 24 * HOUR;
 
@@ -13,7 +13,7 @@ export function seed(now: number) {
     { id: 'u_support', name: 'Meron · Egeza Support', avatarColor: '#263238', bio: 'Egeza Human Support Specialist. I review Tier 3 disputes.', location: 'Egeza HQ', skills: [], role: 'support', verified: { phone: true, id: true }, joinedAt: now - 400 * D, wallet: 0 },
     { id: 'u_admin', name: 'Selam · Egeza Admin', avatarColor: '#00838F', bio: 'Egeza operations: safety reports, appeals, partners, rewards and ads.', location: 'Egeza HQ', skills: [], role: 'admin', verified: { phone: true, id: true }, joinedAt: now - 400 * D, wallet: 0 },
   ];
-  const pts: Record<string, number> = { u_luna: 140, u_abel: 320, u_hanna: 210, u_yonas: 60 };
+  const pts: Record<string, number> = { u_luna: 140, u_abel: 320, u_hanna: 210, u_yonas: 60 }; // u_yonas also has 60 held in task_bread
   const users: User[] = base.map((u, i) => ({
     ...u, verified: { ...u.verified, id: true },
     points: pts[u.id] ?? 0,
@@ -22,6 +22,7 @@ export function seed(now: number) {
     places: u.id === 'u_abel' ? [{ id: 'pl1', label: 'Sheger Fresh Market', area: 'Kazanchis', emoji: '🛒' }, { id: 'pl2', label: 'Gym', area: 'Bole', emoji: '💪' }] : [],
     privacy: { savePlaces: u.id === 'u_abel', shareLocation: u.id === 'u_abel' || u.id === 'u_hanna' },
     trustedContact: u.id === 'u_hanna' ? { name: 'Saba (sister)', phone: '+251911000111' } : null,
+    notify: { push: false, sms: true, kinds: NOTIFY_KINDS },
   }));
 
   const t = (p: Partial<Task> & Pick<Task, 'id' | 'posterId' | 'title' | 'category' | 'budget'>): Task => ({
@@ -39,6 +40,8 @@ export function seed(now: number) {
       autoApproveAt: now + 42 * HOUR, requiresPhoto: false }),
     t({ id: 'task_delivery', posterId: 'u_luna', title: 'Pick up documents from Merkato and deliver', category: 'delivery', budget: 350, description: 'Envelope ready at the shop. Deliver to my office in Bole.', location: 'Merkato → Bole', status: 'completed', escrow: 'released', doerId: 'u_abel', acceptedAt: now - 9 * D, completedAt: now - 8 * D, createdAt: now - 10 * D, dueDate: now - 8 * D, reviewedBy: ['u_luna', 'u_abel'] }),
     t({ id: 'task_garden', posterId: 'u_yonas', title: 'Trim hedges and plant flowers at the café', category: 'garden', budget: 700, location: 'Piassa, Addis Ababa', dueDate: now + 4 * D, createdAt: now - 30 * 60000 }),
+    t({ id: 'task_walk', posterId: 'u_luna', title: 'Walk my dog Bella for 30 minutes', category: 'care', budget: 0, currency: 'FREE', paymentMethod: 'none', escrow: 'none', requiresPhoto: false, description: 'Friendly golden retriever. I am stuck at the office this evening.', location: 'Bole, Addis Ababa', dueDate: now + 8 * HOUR, createdAt: now - 40 * 60000 }),
+    t({ id: 'task_bread', posterId: 'u_yonas', title: 'Bring 10 breads from the bakery on your way', category: 'food', budget: 60, currency: 'PTS', paymentMethod: 'points', requiresPhoto: false, location: 'Piassa, Addis Ababa', dueDate: now + 20 * HOUR, createdAt: now - 70 * 60000 }),
     t({ id: 'task_party', posterId: 'u_luna', title: 'Decorate for a birthday (yellow & turquoise theme 💛)', category: 'events', budget: 1500, description: 'Balloons, table setup and a small photo corner. I can share inspiration photos.', location: 'CMC, Addis Ababa', dueDate: now + 6 * D, createdAt: now - 50 * 60000 }),
   ];
 
@@ -53,6 +56,11 @@ export function seed(now: number) {
     { id: 'r2', taskId: 'task_delivery', fromId: 'u_abel', toId: 'u_luna', stars: 5, text: 'Clear instructions and fast approval. Great poster.', createdAt: now - 8 * D },
     { id: 'r3', taskId: 'x', fromId: 'u_yonas', toId: 'u_abel', stars: 4, text: 'Good work assembling the shelves.', createdAt: now - 20 * D },
     { id: 'r4', taskId: 'y', fromId: 'u_yonas', toId: 'u_hanna', stars: 5, text: 'My nephew’s grades went up a lot!', createdAt: now - 15 * D },
+    { id: 'r5', taskId: 'z1', fromId: 'u_hanna', toId: 'u_abel', stars: 5, text: 'Carried my new fridge up 4 floors. Thank you!', createdAt: now - 30 * D },
+    { id: 'r6', taskId: 'z2', fromId: 'u_luna', toId: 'u_hanna', stars: 5, text: 'Fixed my phone in 20 minutes.', createdAt: now - 25 * D },
+    { id: 'r7', taskId: 'z3', fromId: 'u_abel', toId: 'u_hanna', stars: 4, text: 'Very patient tutor for my son.', createdAt: now - 40 * D },
+    { id: 'r8', taskId: 'z4', fromId: 'u_hanna', toId: 'u_luna', stars: 5, text: 'Clear about what she needed and paid on time.', createdAt: now - 33 * D },
+    { id: 'r9', taskId: 'z5', fromId: 'u_yonas', toId: 'u_luna', stars: 5, text: 'Kind neighbour, lent me her ladder.', createdAt: now - 50 * D },
   ];
 
   const messages: Message[] = [
@@ -109,6 +117,17 @@ export function seed(now: number) {
   ];
   const redemptions: Redemption[] = [];
   const shares: LiveShare[] = [];
+  const groups: Group[] = [
+    { id: 'g_atlas', name: 'Bole Atlas Apartments, Block C', kind: 'building', area: 'Bole Atlas', about: 'Neighbours in Block C: share rides, borrow tools, help each other.', createdAt: now - 60 * D,
+      members: [{ userId: 'u_luna', unit: 'C-12', status: 'verified', at: now - 50 * D }, { userId: 'u_hanna', unit: 'C-4', status: 'verified', at: now - 40 * D }] },
+    { id: 'g_kazanchis', name: 'Kazanchis Neighbours', kind: 'neighborhood', area: 'Kazanchis', about: 'Errands, lost and found and events around Kazanchis.', createdAt: now - 90 * D,
+      members: [{ userId: 'u_abel', unit: 'House 214', status: 'verified', at: now - 80 * D }] },
+  ];
+  const items: BoardItem[] = [
+    { id: 'it1', userId: 'u_hanna', kind: 'give', title: 'Warm winter jacket (size M)', description: 'Barely used, too small for me now.', category: 'Clothes', area: 'Sarbet', createdAt: now - 3 * HOUR, status: 'available', requests: [] },
+    { id: 'it2', userId: 'u_abel', kind: 'lend', title: 'Electric drill with bits', description: 'Can lend for a weekend. Please return clean.', category: 'Tools', area: 'Kazanchis', createdAt: now - 26 * HOUR, status: 'available', requests: [] },
+    { id: 'it3', userId: 'u_luna', kind: 'give', title: 'Baby stroller', description: 'Good condition, my daughter outgrew it.', category: 'Baby items', area: 'Bole Atlas', groupId: 'g_atlas', createdAt: now - 2 * D, status: 'available', requests: [] },
+  ];
   tasks.find((x) => x.id === 'task_delivery')!.pointsAwarded = true;
-  return { users, tasks, offers, reviews, messages, notifications, transactions, disputes, partners, coupons, charities, ads, trips, reports, sanctions, pointsLog, redemptions, shares };
+  return { users, tasks, offers, reviews, messages, notifications, transactions, disputes, partners, coupons, charities, ads, trips, reports, sanctions, pointsLog, redemptions, shares, groups, items };
 }

@@ -6,6 +6,34 @@ Egeza connects people who post local tasks with trusted doers. Every payment is 
 and released only when the work is approved (or automatically after 48 hours). Disputes follow the
 3-tier process from the brief: automated evidence check, in-app mediation, then Egeza Support.
 
+## What's new in v3.0
+
+- **New message:** "Get help. Give help. Build your neighborhood." Escrow and payments are on the smaller line below.
+- **Community categories:** Rides and carpool, Errands and drop-offs, Borrow and give, Company, Childcare and pet care, Food and groceries. Service categories are kept.
+- **Three task types:** Paid (escrow through Chapa, CBE Birr or telebirr), Points, or Free favor. Every task card shows its type.
+- **Heading my way:** post where you are going. Neighbours ask for a pickup or a drop-off along your route.
+- **Saved places (opt-in):** used for route matching and "Near me".
+- **Building and neighborhood groups:** join with your unit number. An admin checks it against the Fayda address. Group-only tasks and items are visible to verified members only.
+- **Give and borrow board:** free items to keep or to borrow, with photos, requests, reservation, a private chat and points for the giver.
+- **Profiles:** points balance, neighbors helped, tasks done and kindness badges. Shows "New" instead of stars until 3 reviews.
+- **Safety:** SOS button on tasks and in Safety & privacy (alerts the safety team, calls 991/907/939 and texts the trusted contact), plus report, block and live sharing.
+- **Notifications:** push (browser notifications) and SMS preferences, per topic.
+- **Admin:** new tabs for disputes, groups and address checks, points ledger and adjustments, and the board.
+- **Points rules:** +10 for a free favor and +5 for giving or lending an item. The same daily cap, per-pair limit and Fayda requirement apply.
+
+## Roadmap (not built yet)
+
+**Second version**
+- Ride sharing and carpooling
+- Companions (walks, workouts, study buddies)
+- Childcare and pet care with extra verification
+- Monthly Kindness Awards, nominations and sponsored challenges
+- Group community events
+- Invite-a-friend rewards and an urgent-request mode
+
+**Later**
+- Overnight stays and home sharing
+
 ## What's new in v2.0
 - **Fayda ID verification at sign-up** (simulated): 12-digit FAN + one-time code. One Fayda ID per account; only the last 4 digits and a one-way fingerprint are stored. Members can't use the app until verified.
 - **Ratings after every task:** both people are prompted to rate each other when a task finishes.

@@ -184,5 +184,40 @@ as('u_luna'); S().stopShare(sh as string); ok(S().shares.find((x) => x.id === sh
 S().resetDemo(); as('u_luna'); S().acceptOffer('o1'); as('u_abel'); S().setPrivacy({ shareLocation: false }); S().startWork('task_shelves', { lat: 9, lng: 38, accuracy: 5 }); ok(!task('task_shelves').startGeo, 'location saved while sharing off');
 S().setPrivacy({ savePlaces: false }); ok(user('u_abel').places.length === 0, 'places kept after opting out');
 ok(!!S().addPlace('Gym', 'Bole', '💪').error, 'place added while opted out');
+// 29. Free favors: no money moves, points go to the helper, no disputes
+S().resetDemo(); as('u_luna'); const lw0 = wallet('u_luna');
+const fid = S().postTask(NT({ currency: 'FREE', budget: 0, paymentMethod: 'none', category: 'care' })) as string;
+ok(typeof fid === 'string' && task(fid).escrow === 'none' && wallet('u_luna') === lw0, 'free favor moved money');
+as('u_hanna'); S().makeOffer(fid, 999, 'I can help'); ok(S().offers.find((o) => o.taskId === fid)?.amount === 0, 'free favor offer carried an amount');
+as('u_luna'); S().acceptOffer(S().offers.find((o) => o.taskId === fid)!.id);
+ok(S().openDispute(fid, 'Other', 'trying to dispute a favor') === '', 'dispute opened on free favor');
+as('u_hanna'); const hp0 = pts('u_hanna'), hw0 = wallet('u_hanna'); S().startWork(fid, null); S().submitCompletion(fid, { photos: [], note: 'walked', geo: null });
+as('u_luna'); S().approveCompletion(fid);
+ok(task(fid).status === 'completed' && pts('u_hanna') > hp0 && wallet('u_hanna') === hw0, 'free favor completion wrong');
+// 30. Groups: address check by admin only; group tasks need membership
+S().resetDemo(); as('u_abel'); ok(typeof S().postTask(NT({ groupId: 'g_atlas' })) === 'object', 'non-member posted to group');
+ok(!S().joinGroup('g_atlas', 'C-7').error, 'join request failed');
+ok(!!S().joinGroup('g_atlas', 'C-7').error, 'double join request');
+S().decideMember('g_atlas', 'u_abel', true); ok(S().groups.find((g) => g.id === 'g_atlas')!.members.find((m) => m.userId === 'u_abel')!.status === 'pending', 'member approved own address');
+ok(!!S().saveGroup({ name: 'Fake group', kind: 'building', area: 'Bole', about: '' }).error, 'member created group');
+as('u_admin'); S().decideMember('g_atlas', 'u_abel', true); ok(S().groups.find((g) => g.id === 'g_atlas')!.members.find((m) => m.userId === 'u_abel')!.status === 'verified', 'admin could not verify address');
+as('u_abel'); ok(typeof S().postTask(NT({ groupId: 'g_atlas' })) === 'string', 'verified member could not post to group');
+// 31. Give and borrow board
+S().resetDemo(); as('u_abel'); ok(!!S().requestItem('it2', 'mine').error, 'owner requested own item');
+ok(!!S().requestItem('it3', 'group item').error, 'non-member requested group item');
+as('u_luna'); ok(!S().requestItem('it1', 'I need it').error, 'request failed'); ok(!!S().requestItem('it1', 'again').error, 'double request');
+ok(!!S().reserveItem('it1', 'u_luna').error, 'requester reserved item');
+as('u_hanna'); const hpi = pts('u_hanna'); ok(!S().reserveItem('it1', 'u_luna').error, 'owner could not reserve');
+as('u_luna'); ok(!!S().completeItem('it1').error, 'receiver completed item');
+as('u_hanna'); S().completeItem('it1'); ok(S().items.find((x) => x.id === 'it1')!.status === 'done' && pts('u_hanna') > hpi, 'giving item gave no points');
+ok(typeof S().postItem({ kind: 'give', title: 'Bad photo', description: '', category: 'Clothes', area: 'Sarbet', photo: 'javascript:alert(1)' }) === 'string' && !S().items[0].photo, 'non-image photo kept');
+as('u_luna'); S().removeItem('it2'); ok(S().items.some((x) => x.id === 'it2'), 'non-owner removed item');
+as('u_admin'); S().removeItem('it2'); ok(!S().items.some((x) => x.id === 'it2'), 'admin could not remove item');
+// 32. SOS and admin points
+S().resetDemo(); as('u_luna'); S().acceptOffer('o1'); const rep0 = S().reports.length; S().sos('task_shelves');
+ok(S().reports.length === rep0 + 1 && S().notifications.some((n) => n.userId === 'u_admin' && n.kind === 'safety'), 'SOS did not alert');
+ok(!!S().adjustPoints('u_luna', 1000, 'self gift').error, 'member adjusted points');
+as('u_admin'); ok(!!S().adjustPoints('u_luna', -999999, 'too much').error, 'huge negative adjust');
+const lp = pts('u_luna'); ok(!S().adjustPoints('u_luna', -20, 'cheating reversal').error && pts('u_luna') === lp - 20, 'admin adjust failed');
 console.log(`guards: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
