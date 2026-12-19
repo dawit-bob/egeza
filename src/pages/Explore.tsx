@@ -49,7 +49,7 @@ export default function Explore() {
     { to: '/post', icon: <Plus size={22} strokeWidth={2.6} />, label: t('Ask for help'), sub: t('Paid, points or free'), bg: 'var(--accent)' },
     { to: '/trips', icon: <Car size={22} />, label: t('Heading my way'), sub: openTrips ? t('{n} going now', { n: openTrips }) : t('Pickups and drop-offs'), bg: 'var(--primary-soft)' },
     { to: '/board', icon: <Gift size={22} />, label: t('Give and borrow'), sub: freeItems ? t('{n} free items', { n: freeItems }) : t('Clothes, tools, baby items'), bg: '#FDE8EF' },
-    { to: '/groups', icon: <Users size={22} />, label: t('My neighborhood'), sub: myGroups.length === 1 ? myGroups[0].name : myGroups.length ? t('{n} groups', { n: myGroups.length }) : t('Join your building'), bg: '#EDE7F6' },
+    { to: '/groups', icon: <Users size={22} />, label: t('My neighborhood'), sub: myGroups.length === 1 ? (groups.find((g) => g.id === myGroups[0])?.name ?? '') : myGroups.length ? t('{n} groups', { n: myGroups.length }) : t('Join your building'), bg: '#EDE7F6' },
   ];
 
   return (

@@ -22,7 +22,6 @@ export function Account() {
   const [resetOpen, setResetOpen] = useState(false);
   const install = useInstallPrompt();
   const t = useT();
-  const done = s.tasks.filter((x) => x.doerId === me.id && x.status === 'completed').length;
   const unread = s.notifications.filter((n) => n.userId === me.id && !n.read).length;
   const tier3 = s.disputes.filter((d) => d.tier === 3 && !d.resolved).length;
 
@@ -247,7 +246,6 @@ export function UserProfile() {
   if (!u) return <div className="page no-tabs"><BackBar /><Empty emoji="🙈" title={t('User not found')} /></div>;
   const reviews = s.reviews.filter((r) => r.toId === u.id);
   const r = ratingOf(s.reviews, u.id);
-  const done = s.tasks.filter((x) => x.doerId === u.id && x.status === 'completed').length;
   const kb = kindnessBadges(s, u);
   return (
     <div className="page no-tabs">
