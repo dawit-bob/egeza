@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Egeza</string>
+    <string name="title_activity_main">Egeza</string>
+    <string name="package_name">com.egeza.app</string>
+    <string name="custom_url_scheme">com.egeza.app</string>
+</resources>
