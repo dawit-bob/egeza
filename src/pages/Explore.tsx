@@ -55,6 +55,7 @@ export default function Explore() {
         <h1>{t('What can we help with?')}</h1>
       </div>
 
+      <DownloadApk banner />
       <StandingBanner />
       {toRate.length > 0 && (
         <Link to={`/task/${toRate[0].id}`} className="card row" style={{ background: 'var(--accent-soft)', border: 0 }}>
@@ -115,7 +116,6 @@ export default function Explore() {
       </div>
 
       <div className="grid">{list.map((x, i) => <Fragment key={x.id}><TaskCard task={x} />{i === Math.min(2, list.length - 1) && <AdBanner placement="feed" />}</Fragment>)}</div>
-      <div style={{ maxWidth: 420, width: '100%', margin: '8px auto 0' }}><DownloadApk compact /></div>
       {!list.length && <Empty emoji="🔍" title={t('No tasks match')} text={t('Try another category or clear your search.')} />}
     </div>
   );

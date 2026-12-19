@@ -258,9 +258,16 @@ export function StandingBanner() {
 import { Download, Smartphone } from 'lucide-react';
 import { isIOS, isNativeApp } from '../pwa';
 export const APK_URL = 'https://dawit-bob.github.io/egeza/Egeza.apk';
-export function DownloadApk({ compact = false }: { compact?: boolean }) {
+export function DownloadApk({ compact = false, banner = false }: { compact?: boolean; banner?: boolean }) {
   const t = useT();
   if (isNativeApp()) return null;
+  if (banner) return (
+    <a className="card row" href={APK_URL} download="Egeza.apk" rel="noopener" style={{ background: 'var(--accent)', border: 0, padding: 14, color: 'var(--ink)' }}>
+      <div className="cat-emoji" style={{ background: '#fff', color: 'var(--ink)' }}><Smartphone size={20} /></div>
+      <div className="grow col" style={{ gap: 2, minWidth: 0 }}><b>{t('Get the Egeza Android app')}</b><span className="tiny">{t('Android 8.0 or newer · version {v} · about {mb} MB', { v: '2.0', mb: 6.6 })}</span></div>
+      <span className="btn sm" style={{ background: '#fff', flexShrink: 0 }}><Download size={16} /> {t('Download')}</span>
+    </a>
+  );
   return (
     <div className="col" style={{ gap: 6 }}>
       <a className={`btn accent block ${compact ? 'sm' : ''}`} href={APK_URL} download="Egeza.apk" rel="noopener">
