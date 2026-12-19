@@ -7,6 +7,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 const single = process.env.SINGLE === '1';
 // NATIVE=1 builds for the Android (Capacitor) app: no service worker needed.
 const native = process.env.NATIVE === '1';
+// The APK is served from the website only; never pack it inside the app itself.
+import { rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+const dropApk = { name: 'drop-apk', apply: 'build' as const, closeBundle() { if (native || process.env.SINGLE === '1') rmSync(resolve(native ? 'dist-native' : 'dist-single', 'Egeza.apk'), { force: true }); } };
 
 // Content-Security-Policy for the hosted web app (GitHub Pages can't send headers, so it goes in a meta tag).
 const CSP = [
@@ -30,7 +34,7 @@ const cspPlugin = {
 
 export default defineConfig({
   base: './',
-  plugins: [
+  plugins: [dropApk, 
     react(),
     ...(!single && !native ? [cspPlugin] : []),
     ...(single ? [viteSingleFile()] : []),
